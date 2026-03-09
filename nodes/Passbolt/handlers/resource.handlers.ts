@@ -62,7 +62,14 @@ export async function resourceCreate(this: IExecuteFunctions, i: number): Promis
 		body.folder_parent_id = additionalFields.folder_parent_id;
 	}
 
-	return passboltApiRequest.call(this, HttpMethod.POST, PASSBOLT_API.RESOURCES, body, undefined, ctx);
+	return passboltApiRequest.call(
+		this,
+		HttpMethod.POST,
+		PASSBOLT_API.RESOURCES,
+		body,
+		undefined,
+		ctx,
+	);
 }
 
 /** Deletes a Passbolt resource by ID. */

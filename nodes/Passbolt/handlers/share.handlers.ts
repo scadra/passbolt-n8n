@@ -8,7 +8,14 @@ import {
 	encryptSecretForUserWithCtx,
 } from '../GenericFunctions';
 import type { PassboltContext, PassboltGroup, PassboltResource, PassboltUser } from '../types';
-import { PASSBOLT_API, PASSBOLT_CONTAIN, PassboltAro, PassboltAco, HttpMethod, ShareTarget } from '../constants';
+import {
+	PASSBOLT_API,
+	PASSBOLT_CONTAIN,
+	PassboltAro,
+	PassboltAco,
+	HttpMethod,
+	ShareTarget,
+} from '../constants';
 import { Param } from './utils';
 
 /**
@@ -24,7 +31,10 @@ async function buildUserShare(
 	decryptedSecret: string,
 	ctx: PassboltContext,
 	itemIndex: number,
-): Promise<{ permissions: Array<Record<string, unknown>>; secrets: Array<Record<string, string>> }> {
+): Promise<{
+	permissions: Array<Record<string, unknown>>;
+	secrets: Array<Record<string, string>>;
+}> {
 	const user = (await passboltApiRequest.call(
 		this,
 		HttpMethod.GET,
@@ -72,7 +82,10 @@ async function buildGroupShare(
 	resourceId: string,
 	decryptedSecret: string,
 	ctx: PassboltContext,
-): Promise<{ permissions: Array<Record<string, unknown>>; secrets: Array<Record<string, string>> }> {
+): Promise<{
+	permissions: Array<Record<string, unknown>>;
+	secrets: Array<Record<string, string>>;
+}> {
 	const group = (await passboltApiRequest.call(
 		this,
 		HttpMethod.GET,

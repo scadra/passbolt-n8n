@@ -277,13 +277,20 @@ async function authenticate(
 	try {
 		responseData = JSON.parse(decryptedResponse) as PassboltAuthChallengeResponse;
 	} catch {
-		throw new NodeApiError(context.getNode(), {}, {
-			message: 'Server challenge response is not valid JSON after decryption',
-		});
+		throw new NodeApiError(
+			context.getNode(),
+			{},
+			{
+				message: 'Server challenge response is not valid JSON after decryption',
+			},
+		);
 	}
 
 	if (responseData.verify_token !== verifyToken) {
-		throw new NodeOperationError(context.getNode(), 'Server verify_token mismatch — possible MITM attack');
+		throw new NodeOperationError(
+			context.getNode(),
+			'Server verify_token mismatch — possible MITM attack',
+		);
 	}
 
 	return {

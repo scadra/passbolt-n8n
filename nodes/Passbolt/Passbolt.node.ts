@@ -7,8 +7,20 @@ import type {
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { resourceCreate, resourceDelete, resourceGet, resourceGetAll, resourceUpdate } from './handlers/resource.handlers';
-import { folderCreate, folderDelete, folderGet, folderGetAll, folderUpdate } from './handlers/folder.handlers';
+import {
+	resourceCreate,
+	resourceDelete,
+	resourceGet,
+	resourceGetAll,
+	resourceUpdate,
+} from './handlers/resource.handlers';
+import {
+	folderCreate,
+	folderDelete,
+	folderGet,
+	folderGetAll,
+	folderUpdate,
+} from './handlers/folder.handlers';
 import { userGet, userGetAll } from './handlers/user.handlers';
 import { groupGet, groupGetAll } from './handlers/group.handlers';
 import { shareResource } from './handlers/share.handlers';

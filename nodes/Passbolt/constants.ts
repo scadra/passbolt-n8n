@@ -37,7 +37,9 @@ export const PASSBOLT_API = {
  * Known Passbolt resource-type slugs.
  * Additional slugs can be added as Passbolt supports more types.
  */
-export enum ResourceTypeSlug { PASSWORD_AND_DESCRIPTION = 'password-and-description' }
+export enum ResourceTypeSlug {
+	PASSWORD_AND_DESCRIPTION = 'password-and-description',
+}
 
 /**
  * Pre-built `contain[…]` query-param objects for common Passbolt API includes.
@@ -69,16 +71,36 @@ export const DECRYPTION_FAILED_SENTINEL = '[decryption failed]';
 export const DELETE_SUCCESS: JsonObject = { deleted: true };
 
 /** Passbolt ARO (Access Request Object) entity type identifiers used in permission payloads. */
-export enum PassboltAro { USER = 'User', GROUP = 'Group' }
+export enum PassboltAro {
+	USER = 'User',
+	GROUP = 'Group',
+}
 
 /** Passbolt ACO (Access Control Object) entity type identifiers. */
-export enum PassboltAco { RESOURCE = 'Resource' }
+export enum PassboltAco {
+	RESOURCE = 'Resource',
+}
 
 /** HTTP methods used in Passbolt API requests. */
-export enum HttpMethod { GET = 'GET', POST = 'POST', PUT = 'PUT', DELETE = 'DELETE' }
+export enum HttpMethod {
+	GET = 'GET',
+	POST = 'POST',
+	PUT = 'PUT',
+	DELETE = 'DELETE',
+}
 
 /** Node resource types. */
-export enum Resource { FOLDER = 'folder', GROUP = 'group', RESOURCE = 'resource', SHARE = 'share', USER = 'user', UTILITY = 'utility' }
+export enum Resource {
+	FOLDER = 'folder',
+	GROUP = 'group',
+	RESOURCE = 'resource',
+	SHARE = 'share',
+	USER = 'user',
+	UTILITY = 'utility',
+}
 
 /** Share target type. */
-export enum ShareTarget { USER = 'user', GROUP = 'group' }
+export enum ShareTarget {
+	USER = 'user',
+	GROUP = 'group',
+}

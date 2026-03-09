@@ -29,7 +29,6 @@ export const utilityFields: INodeProperties[] = [
 		displayOptions: { show: { resource: ['utility'], operation: ['decrypt'] } },
 		default: '',
 		placeholder: '-----BEGIN PGP MESSAGE-----',
-		description:
-			'A PGP-armored encrypted message to decrypt using the configured private key.',
+		description: 'A PGP-armored encrypted message to decrypt using the configured private key.',
 	},
 ];
