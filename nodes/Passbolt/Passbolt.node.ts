@@ -40,7 +40,7 @@ export class Passbolt implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["resource"] + ": " + $parameter["operation"]}}',
 		description: 'Interact with the Passbolt password manager API',
-		documentationUrl: 'https://gitlab.com/switch-case/passbolt-n8n',
+		documentationUrl: 'https://github.com/scadra/passbolt-n8n',
 		usableAsTool: true,
 		defaults: {
 			name: 'Passbolt',

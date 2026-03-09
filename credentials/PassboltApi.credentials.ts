@@ -21,7 +21,7 @@ import type { ICredentialType, ICredentialTestRequest, INodeProperties } from 'n
 export class PassboltApi implements ICredentialType {
 	name = 'passboltApi';
 	displayName = 'Passbolt API';
-	documentationUrl = 'https://gitlab.com/switch-case/passbolt-n8n';
+	documentationUrl = 'https://github.com/scadra/passbolt-n8n';
 	test: ICredentialTestRequest = {
 		request: {
 			baseURL: '={{$credentials.serverUrl}}',

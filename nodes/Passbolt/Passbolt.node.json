@@ -6,12 +6,12 @@
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://gitlab.com/switch-case/passbolt-n8n"
+				"url": "https://github.com/scadra/passbolt-n8n"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://gitlab.com/switch-case/passbolt-n8n"
+				"url": "https://github.com/scadra/passbolt-n8n"
 			}
 		]
 	},
