@@ -29,6 +29,8 @@
 		"build": "tsc && gulp build:icons",
 		"dev": "tsc --watch",
 		"format": "prettier nodes credentials --write",
+		"format:check": "prettier nodes credentials --check",
+		"typecheck": "tsc --noEmit",
 		"lint": "eslint nodes credentials",
 		"lintfix": "eslint nodes credentials --fix",
 		"prepublishOnly": "npm run build",
