@@ -1,0 +1,26 @@
+name: Bug
+description: Something does not work
+labels: [bug]
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: n8n, n8n-nodes-passbolt and Passbolt (CE or Pro)
+      placeholder: n8n 1.80.0, n8n-nodes-passbolt 0.1.0, Passbolt CE 4.12
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: Resource, operation and parameters. Never paste a private key, passphrase or secret.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened?
+      description: The error message shown by n8n.
+    validations:
+      required: true

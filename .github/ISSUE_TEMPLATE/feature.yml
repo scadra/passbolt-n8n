@@ -1,0 +1,11 @@
+name: Feature
+description: An operation or option you need
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need?
+      description: The workflow you want to build and what is missing.
+    validations:
+      required: true
