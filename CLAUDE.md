@@ -11,7 +11,11 @@ npm run dev          # Watch mode (TypeScript only, no assets)
 npm run lint         # ESLint check
 npm run lintfix      # ESLint auto-fix
 npm run format       # Prettier format (nodes + credentials)
+npm run format:check # Prettier check, as in CI
+npm run typecheck    # tsc --noEmit
 ```
+
+CI (`.github/workflows/ci.yml`) runs format:check, lint, typecheck, build and `npm pack --dry-run` on every push to main and every pull request. Publishing happens on a GitHub release (`publish.yml`); the tag must match the `package.json` version.
 
 `npm run build` runs `tsc` then `gulp build:icons` (copies `.svg` and `.node.json` files to `dist/nodes`). Both steps are required — the compiled JS won't work without the icon/metadata assets.
 
@@ -39,7 +43,7 @@ Passbolt uses end-to-end GPG encryption with JWT auth. `GenericFunctions.ts` imp
 
 `Passbolt.node.ts` routes by `resource` + `operation` to handler functions. The five resource types (Resource/Password, Folder, User, Group, Share) each have a corresponding description file in `nodes/Passbolt/descriptions/` that exports `*Operations` and `*Fields` arrays for the n8n UI.
 
-The `passboltApiRequest` helper in `GenericFunctions.ts` handles credential retrieval, GPG key decryption, token acquisition, and HTTP via `this.helpers.request`. `passboltApiRequestAllItems` paginates using `page` + `limit=100` query params.
+The `passboltApiRequest` helper in `GenericFunctions.ts` handles credential retrieval, GPG key decryption, token acquisition, and HTTP via `this.helpers.httpRequest`. `passboltApiRequestAllItems` paginates using `page` + `limit=100` query params.
 
 ### Share operation
 

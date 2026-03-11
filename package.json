@@ -8,9 +8,10 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://gitlab.com/switch-case/passbolt-n8n.git"
+		"url": "https://github.com/scadra/passbolt-n8n.git"
 	},
-	"homepage": "https://gitlab.com/switch-case/passbolt-n8n",
+	"homepage": "https://github.com/scadra/passbolt-n8n#readme",
+	"bugs": "https://github.com/scadra/passbolt-n8n/issues",
 	"keywords": [
 		"n8n-community-node-package",
 		"n8n",
@@ -28,6 +29,8 @@
 		"build": "tsc && gulp build:icons",
 		"dev": "tsc --watch",
 		"format": "prettier nodes credentials --write",
+		"format:check": "prettier nodes credentials --check",
+		"typecheck": "tsc --noEmit",
 		"lint": "eslint nodes credentials",
 		"lintfix": "eslint nodes credentials --fix",
 		"prepublishOnly": "npm run build",
@@ -54,8 +57,8 @@
 		"@eslint/eslintrc": "^3.0.0",
 		"@types/node": "^20.19.33",
 		"@types/uuid": "^10.0.0",
-		"@typescript-eslint/eslint-plugin": "^7.0.0",
-		"@typescript-eslint/parser": "^7.0.0",
+		"@typescript-eslint/eslint-plugin": "^8.0.0",
+		"@typescript-eslint/parser": "^8.0.0",
 		"eslint": "^9.0.0",
 		"eslint-plugin-n8n-nodes-base": "^1.16.2",
 		"gulp": "^4.0.2",
