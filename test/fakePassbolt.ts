@@ -96,7 +96,7 @@ export class FakePassbolt {
 		this.accessToken = 'expired';
 	}
 
-	readonly httpRequest = async (req: IHttpRequestOptions): Promise<unknown> => {
+	httpRequest = async (req: IHttpRequestOptions): Promise<unknown> => {
 		this.calls.push(req);
 		const path = req.url.replace(this.url, '');
 		const method = req.method ?? 'GET';
