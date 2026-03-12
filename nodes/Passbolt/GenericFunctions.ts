@@ -398,7 +398,7 @@ async function getAccessToken(
  * @param endpoint - API path including leading slash (e.g. `/resources.json`).
  * @param body - Optional request body (omitted when empty).
  * @param qs - Optional query-string parameters.
- * @returns The parsed JSON response body.
+ * @returns The `body` of the Passbolt response envelope.
  * @throws `NodeApiError` on any HTTP or network failure.
  */
 export async function passboltApiRequest(
@@ -441,7 +441,9 @@ export async function passboltApiRequest(
 	}
 
 	try {
-		return (await this.helpers.httpRequest(opts)) as JsonObject;
+		// Passbolt wraps every payload in `{ header, body }`; callers only need the body.
+		const response = (await this.helpers.httpRequest(opts)) as PassboltApiResponse<JsonObject>;
+		return response.body;
 	} catch (error) {
 		throw new NodeApiError(this.getNode(), error as JsonObject);
 	}
