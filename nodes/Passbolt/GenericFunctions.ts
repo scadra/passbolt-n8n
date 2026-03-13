@@ -319,32 +319,42 @@ async function refreshAccessToken(
 	refreshToken: string,
 ): Promise<TokenCache | null> {
 	try {
-		// Passbolt's JWT refresh endpoint expects the refresh token in the
-		// Authorization header as `Bearer <refresh_token>`, not in the request
-		// body. This is a Passbolt-specific convention documented in their API
-		// (https://www.passbolt.com/docs/api/authentication) and is intentional,
-		// not a mistake. Do not move the token to the body.
+		// Passbolt reads the refresh token from the body (or the `refresh_token` cookie),
+		// rotates it, and only returns the new one as a `refresh_token` cookie.
 		const opts: IHttpRequestOptions = {
 			method: 'POST',
 			url: `${serverUrl}${PASSBOLT_API.AUTH_REFRESH}`,
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${refreshToken}`,
-			},
-			body: { user_id: userId },
+			headers: { 'Content-Type': 'application/json' },
+			body: { user_id: userId, refresh_token: refreshToken },
+			returnFullResponse: true,
 		};
 		// httpRequest throws on non-2xx, which the outer catch converts to null.
-		const json = (await context.helpers.httpRequest(
-			opts,
-		)) as PassboltApiResponse<PassboltTokenResponse>;
+		const response = (await context.helpers.httpRequest(opts)) as {
+			body: PassboltApiResponse<PassboltTokenResponse>;
+			headers: Record<string, string | string[] | undefined>;
+		};
 		return {
-			accessToken: json.body.access_token,
-			refreshToken: json.body.refresh_token,
+			accessToken: response.body.body.access_token,
+			// Without the rotated token, the next renewal falls back to a full login.
+			refreshToken: readCookie(response.headers['set-cookie'], 'refresh_token') ?? '',
 			expiresAt: Date.now() + TOKEN_TTL_MS,
 		};
 	} catch {
 		return null;
 	}
+}
+
+/** Returns the value of cookie `name` from `Set-Cookie` header(s), if present. */
+function readCookie(setCookie: string | string[] | undefined, name: string): string | undefined {
+	const cookies = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
+	for (const cookie of cookies) {
+		const [pair] = cookie.split(';');
+		const separator = pair?.indexOf('=') ?? -1;
+		if (separator > 0 && pair?.slice(0, separator).trim() === name) {
+			return pair.slice(separator + 1).trim();
+		}
+	}
+	return undefined;
 }
 
 /**

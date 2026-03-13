@@ -1,4 +1,4 @@
-import type { IExecuteFunctions } from 'n8n-workflow';
+import type { IExecuteFunctions, IHttpRequestOptions } from 'n8n-workflow';
 import { vi } from 'vitest';
 
 import type { FakePassbolt } from './fakePassbolt';
@@ -34,7 +34,7 @@ export function executeContext(
 			parameters: {},
 		}),
 		continueOnFail: () => options.continueOnFail ?? false,
-		helpers: { httpRequest: passbolt.httpRequest },
+		helpers: { httpRequest: async (req: IHttpRequestOptions) => passbolt.httpRequest(req) },
 		logger: { warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() },
 	} as unknown as IExecuteFunctions;
 }
