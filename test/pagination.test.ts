@@ -26,6 +26,18 @@ describe('passboltApiRequestAllItems', () => {
 		expect(passbolt.calls.filter((c) => c.url.endsWith('/folders.json'))).toHaveLength(3);
 	});
 
+	it('stops when the endpoint ignores the page', async () => {
+		const groups = Array.from({ length: 102 }, (_, n) => ({ id: `g${n}` }));
+		const passbolt = (await FakePassbolt.create()).on('GET', '/groups.json', () => groups);
+		const all = await passboltApiRequestAllItems.call(
+			executeContext(passbolt, {}),
+			'GET',
+			'/groups.json',
+		);
+
+		expect(all).toHaveLength(102);
+	});
+
 	it('keeps the filters on every page', async () => {
 		const passbolt = (await FakePassbolt.create()).on('GET', '/folders.json', paginated);
 		await passboltApiRequestAllItems.call(

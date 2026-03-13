@@ -463,7 +463,8 @@ export async function passboltApiRequest(
  * Fetches all pages of a paginated Passbolt API endpoint.
  *
  * Iterates using `page` + `limit=PAGE_LIMIT` query parameters until a page
- * returns fewer items than the limit, indicating the last page.
+ * returns fewer items than the limit, indicating the last page, or a page
+ * returns only items already seen (the endpoint does not paginate).
  * Must be called with `.call(this, ...)` from an `IExecuteFunctions` context.
  *
  * @this {IExecuteFunctions} n8n execution context forwarded to `passboltApiRequest`.
@@ -486,6 +487,7 @@ export async function passboltApiRequestAllItems(
 	let page = 1;
 	const limit = PAGE_LIMIT;
 	const allItems: JsonObject[] = [];
+	const seen = new Set<string>();
 
 	let hasMore = true;
 	while (hasMore) {
@@ -496,9 +498,13 @@ export async function passboltApiRequestAllItems(
 			| JsonObject;
 
 		const items = Array.isArray(response) ? response : [response];
-		allItems.push(...items);
+		// Some endpoints (e.g. /groups.json) ignore `page` and return everything every time:
+		// stop as soon as a page brings nothing new instead of looping forever.
+		const fresh = items.filter((item) => !seen.has(String(item.id)));
+		for (const item of fresh) seen.add(String(item.id));
+		allItems.push(...fresh);
 
-		if (items.length < limit) {
+		if (items.length < limit || fresh.length === 0) {
 			hasMore = false;
 		} else {
 			page++;
