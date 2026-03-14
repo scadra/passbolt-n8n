@@ -5,10 +5,11 @@ import {
 	resourceDelete,
 	resourceGet,
 	resourceGetAll,
+	resourceUpdate,
 } from '../nodes/Passbolt/handlers/resource.handlers';
 import { DECRYPTION_FAILED_SENTINEL } from '../nodes/Passbolt/constants';
 import { executeContext } from './context';
-import { decryptWith, encryptFor, FakePassbolt } from './fakePassbolt';
+import { decryptWith, encryptFor, FakePassbolt, generateKey } from './fakePassbolt';
 
 const R1 = '11111111-1111-4111-8111-111111111111';
 const R2 = '22222222-2222-4222-8222-222222222222';
@@ -89,6 +90,44 @@ describe('create a password', () => {
 			password: 'aws-pass',
 			description: 'root',
 		});
+	});
+});
+
+describe('update a password', () => {
+	it('encrypts the new secret for every user who has access', async () => {
+		const passbolt = await withResources();
+		const betty = await generateKey('betty');
+		passbolt
+			.on('GET', '/users.json', () => [
+				{ id: passbolt.userId, gpgkey: { armored_key: passbolt.user.armoredPublic } },
+				{ id: 'betty', gpgkey: { armored_key: betty.armoredPublic } },
+			])
+			.on('PUT', `/resources/${R1}.json`, (req) => req.body);
+		const context = executeContext(passbolt, {
+			resourceId: R1,
+			updateFields: { password: 'new-pass', description: 'rotated' },
+		});
+		await resourceUpdate.call(context, 0);
+
+		const usersCall = passbolt.calls.find((c) => c.url.endsWith('/users.json'));
+		expect(usersCall?.qs).toMatchObject({ 'filter[has-access]': R1, 'contain[gpgkey]': 1 });
+		const { secrets } = passbolt.calls.at(-1)?.body as {
+			secrets: Array<{ user_id: string; data: string }>;
+		};
+		expect(secrets.map((s) => s.user_id)).toEqual([passbolt.userId, 'betty']);
+		const expected = { password: 'new-pass', description: 'rotated' };
+		expect(JSON.parse(await decryptWith(secrets[0]!.data, passbolt.user))).toEqual(expected);
+		expect(JSON.parse(await decryptWith(secrets[1]!.data, betty))).toEqual(expected);
+	});
+
+	it('only sends the metadata when the password does not change', async () => {
+		const passbolt = (await withResources()).on('PUT', `/resources/${R1}.json`, (req) => req.body);
+		const context = executeContext(passbolt, {
+			resourceId: R1,
+			updateFields: { name: 'GitHub 2' },
+		});
+
+		expect(await resourceUpdate.call(context, 0)).toEqual({ name: 'GitHub 2' });
 	});
 });
 
