@@ -120,6 +120,25 @@ describe('update a password', () => {
 		expect(JSON.parse(await decryptWith(secrets[1]!.data, betty))).toEqual(expected);
 	});
 
+	it('keeps the description when only the password changes, and the reverse', async () => {
+		const passbolt = (await withResources())
+			.on('GET', '/users.json', () => [
+				{ id: passbolt.userId, gpgkey: { armored_key: passbolt.user.armoredPublic } },
+			])
+			.on('PUT', `/resources/${R1}.json`, (req) => req.body);
+		const secretSent = async (updateFields: object) => {
+			await resourceUpdate.call(executeContext(passbolt, { resourceId: R1, updateFields }), 0);
+			const { secrets } = passbolt.calls.at(-1)?.body as { secrets: Array<{ data: string }> };
+			return JSON.parse(await decryptWith(secrets[0]!.data, passbolt.user));
+		};
+
+		expect(await secretSent({ password: 'p2' })).toEqual({ password: 'p2', description: 'notes' });
+		expect(await secretSent({ description: 'd2' })).toEqual({
+			password: 'gh-pass',
+			description: 'd2',
+		});
+	});
+
 	it('only sends the metadata when the password does not change', async () => {
 		const passbolt = (await withResources()).on('PUT', `/resources/${R1}.json`, (req) => req.body);
 		const context = executeContext(passbolt, {
