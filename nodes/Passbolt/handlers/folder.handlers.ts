@@ -32,8 +32,25 @@ export async function folderGetAll(this: IExecuteFunctions, i: number): Promise<
 	return fetchList.call(this, i, PASSBOLT_API.FOLDERS, qs);
 }
 
+/**
+ * Renames and/or moves a folder. Passbolt ignores `folder_parent_id` on
+ * `PUT /folders/:id.json`: a move goes through `PUT /move/folder/:id.json`.
+ */
 export async function folderUpdate(this: IExecuteFunctions, i: number): Promise<JsonObject> {
 	const folderId = this.getNodeParameter(Param.FOLDER_ID, i) as string;
-	const updateFields = this.getNodeParameter(Param.UPDATE_FIELDS, i) as Record<string, string>;
-	return passboltApiRequest.call(this, HttpMethod.PUT, PASSBOLT_API.FOLDER(folderId), updateFields);
+	const updateFields = this.getNodeParameter(Param.UPDATE_FIELDS, i) as {
+		name?: string;
+		folder_parent_id?: string;
+	};
+	if (updateFields.folder_parent_id) {
+		await passboltApiRequest.call(this, HttpMethod.PUT, PASSBOLT_API.MOVE_FOLDER(folderId), {
+			folder_parent_id: updateFields.folder_parent_id,
+		});
+	}
+	if (updateFields.name) {
+		return passboltApiRequest.call(this, HttpMethod.PUT, PASSBOLT_API.FOLDER(folderId), {
+			name: updateFields.name,
+		});
+	}
+	return passboltApiRequest.call(this, HttpMethod.GET, PASSBOLT_API.FOLDER(folderId));
 }
