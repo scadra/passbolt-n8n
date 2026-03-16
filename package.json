@@ -28,9 +28,10 @@
 	"scripts": {
 		"build": "tsc && gulp build:icons",
 		"dev": "tsc --watch",
-		"format": "prettier nodes credentials --write",
-		"format:check": "prettier nodes credentials --check",
-		"typecheck": "tsc --noEmit",
+		"format": "prettier nodes credentials test --write",
+		"format:check": "prettier nodes credentials test --check",
+		"typecheck": "tsc -p tsconfig.test.json",
+		"test": "vitest run",
 		"lint": "eslint nodes credentials",
 		"lintfix": "eslint nodes credentials --fix",
 		"prepublishOnly": "npm run build",
@@ -52,7 +53,10 @@
 		"openpgp": "^5.11.0",
 		"uuid": "^9.0.1"
 	},
-	"bundledDependencies": ["openpgp", "uuid"],
+	"bundledDependencies": [
+		"openpgp",
+		"uuid"
+	],
 	"devDependencies": {
 		"@eslint/eslintrc": "^3.0.0",
 		"@types/node": "^20.19.33",
@@ -64,9 +68,14 @@
 		"gulp": "^4.0.2",
 		"n8n-workflow": "^1.36.0",
 		"prettier": "^3.2.0",
-		"typescript": "~5.4.0"
+		"typescript": "~5.4.0",
+		"vitest": "^3.2.7"
 	},
 	"peerDependencies": {
 		"n8n-workflow": ">=1.36.0"
-	}
+	},
+	"bundleDependencies": [
+		"openpgp",
+		"uuid"
+	]
 }

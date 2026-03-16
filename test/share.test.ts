@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+
+import { shareResource } from '../nodes/Passbolt/handlers/share.handlers';
+import { executeContext } from './context';
+import { decryptWith, encryptFor, FakePassbolt, generateKey } from './fakePassbolt';
+
+const R1 = 'r1';
+
+async function withSharedResource() {
+	const passbolt = await FakePassbolt.create();
+	const betty = await generateKey('betty');
+	const carol = await generateKey('carol');
+	const secret = await encryptFor('{"password":"p"}', passbolt.user.armoredPublic);
+	passbolt
+		.on('GET', `/resources/${R1}.json`, () => ({ id: R1, secrets: [{ data: secret }] }))
+		.on('GET', '/users/betty.json', () => ({
+			id: 'betty',
+			gpgkey: { armored_key: betty.armoredPublic },
+		}))
+		.on('GET', '/users/carol.json', () => ({
+			id: 'carol',
+			gpgkey: { armored_key: carol.armoredPublic },
+		}))
+		.on('GET', '/users/nokey.json', () => ({ id: 'nokey' }))
+		.on('GET', '/groups/g1.json', () => ({
+			id: 'g1',
+			groups_users: [{ user_id: 'carol' }, { user_id: 'nokey' }],
+		}))
+		.on('PUT', `/share/resource/${R1}.json`, () => null);
+	return { passbolt, betty, carol };
+}
+
+function shareBody(passbolt: FakePassbolt) {
+	return passbolt.calls.at(-1)?.body as {
+		permissions: Array<Record<string, unknown>>;
+		secrets: Array<{ user_id: string; data: string }>;
+	};
+}
+
+describe('share a password', () => {
+	it('with a user: one permission, the secret encrypted for them', async () => {
+		const { passbolt, betty } = await withSharedResource();
+		const context = executeContext(passbolt, {
+			resourceId: R1,
+			shareWith: 'user',
+			shareUserId: 'betty',
+			permissionType: 7,
+		});
+		const result = await shareResource.call(context, 0);
+
+		const body = shareBody(passbolt);
+		expect(body.permissions).toEqual([
+			{
+				is_new: true,
+				aro: 'User',
+				aro_foreign_key: 'betty',
+				aco: 'Resource',
+				aco_foreign_key: R1,
+				type: 7,
+			},
+		]);
+		expect(body.secrets.map((s) => s.user_id)).toEqual(['betty']);
+		expect(await decryptWith(body.secrets[0]!.data, betty)).toBe('{"password":"p"}');
+		expect(result).toEqual({
+			shared: true,
+			resource_id: R1,
+			aro: 'User',
+			aro_foreign_key: 'betty',
+			type: 7,
+			secrets_added: 1,
+		});
+	});
+
+	it('with a group: a secret for each member who has a key', async () => {
+		const { passbolt, carol } = await withSharedResource();
+		const context = executeContext(passbolt, {
+			resourceId: R1,
+			shareWith: 'group',
+			shareGroupId: 'g1',
+			permissionType: 1,
+		});
+		await shareResource.call(context, 0);
+
+		const body = shareBody(passbolt);
+		expect(body.permissions[0]).toMatchObject({ aro: 'Group', aro_foreign_key: 'g1', type: 1 });
+		expect(body.secrets.map((s) => s.user_id)).toEqual(['carol']);
+		expect(await decryptWith(body.secrets[0]!.data, carol)).toBe('{"password":"p"}');
+		expect(context.logger.warn).toHaveBeenCalledWith(expect.stringContaining('nokey'));
+	});
+
+	it('refuses a user without a key', async () => {
+		const { passbolt } = await withSharedResource();
+		const context = executeContext(passbolt, {
+			resourceId: R1,
+			shareWith: 'user',
+			shareUserId: 'nokey',
+			permissionType: 1,
+		});
+		await expect(shareResource.call(context, 0)).rejects.toThrow('no GPG public key');
+	});
+});

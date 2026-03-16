@@ -214,7 +214,7 @@ export async function shareResource(this: IExecuteFunctions, i: number): Promise
 		));
 	}
 
-	return passboltApiRequest.call(
+	await passboltApiRequest.call(
 		this,
 		HttpMethod.PUT,
 		PASSBOLT_API.SHARE_RESOURCE(resourceId),
@@ -222,4 +222,14 @@ export async function shareResource(this: IExecuteFunctions, i: number): Promise
 		undefined,
 		ctx,
 	);
+	// Passbolt answers a share with an empty body: describe what was done instead.
+	const [permission] = permissions;
+	return {
+		shared: true,
+		resource_id: resourceId,
+		aro: permission?.aro as string,
+		aro_foreign_key: permission?.aro_foreign_key as string,
+		type: permissionType,
+		secrets_added: secrets.length,
+	};
 }

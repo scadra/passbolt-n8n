@@ -319,32 +319,42 @@ async function refreshAccessToken(
 	refreshToken: string,
 ): Promise<TokenCache | null> {
 	try {
-		// Passbolt's JWT refresh endpoint expects the refresh token in the
-		// Authorization header as `Bearer <refresh_token>`, not in the request
-		// body. This is a Passbolt-specific convention documented in their API
-		// (https://www.passbolt.com/docs/api/authentication) and is intentional,
-		// not a mistake. Do not move the token to the body.
+		// Passbolt reads the refresh token from the body (or the `refresh_token` cookie),
+		// rotates it, and only returns the new one as a `refresh_token` cookie.
 		const opts: IHttpRequestOptions = {
 			method: 'POST',
 			url: `${serverUrl}${PASSBOLT_API.AUTH_REFRESH}`,
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${refreshToken}`,
-			},
-			body: { user_id: userId },
+			headers: { 'Content-Type': 'application/json' },
+			body: { user_id: userId, refresh_token: refreshToken },
+			returnFullResponse: true,
 		};
 		// httpRequest throws on non-2xx, which the outer catch converts to null.
-		const json = (await context.helpers.httpRequest(
-			opts,
-		)) as PassboltApiResponse<PassboltTokenResponse>;
+		const response = (await context.helpers.httpRequest(opts)) as {
+			body: PassboltApiResponse<PassboltTokenResponse>;
+			headers: Record<string, string | string[] | undefined>;
+		};
 		return {
-			accessToken: json.body.access_token,
-			refreshToken: json.body.refresh_token,
+			accessToken: response.body.body.access_token,
+			// Without the rotated token, the next renewal falls back to a full login.
+			refreshToken: readCookie(response.headers['set-cookie'], 'refresh_token') ?? '',
 			expiresAt: Date.now() + TOKEN_TTL_MS,
 		};
 	} catch {
 		return null;
 	}
+}
+
+/** Returns the value of cookie `name` from `Set-Cookie` header(s), if present. */
+function readCookie(setCookie: string | string[] | undefined, name: string): string | undefined {
+	const cookies = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
+	for (const cookie of cookies) {
+		const [pair] = cookie.split(';');
+		const separator = pair?.indexOf('=') ?? -1;
+		if (separator > 0 && pair?.slice(0, separator).trim() === name) {
+			return pair.slice(separator + 1).trim();
+		}
+	}
+	return undefined;
 }
 
 /**
@@ -398,7 +408,7 @@ async function getAccessToken(
  * @param endpoint - API path including leading slash (e.g. `/resources.json`).
  * @param body - Optional request body (omitted when empty).
  * @param qs - Optional query-string parameters.
- * @returns The parsed JSON response body.
+ * @returns The `body` of the Passbolt response envelope.
  * @throws `NodeApiError` on any HTTP or network failure.
  */
 export async function passboltApiRequest(
@@ -441,7 +451,9 @@ export async function passboltApiRequest(
 	}
 
 	try {
-		return (await this.helpers.httpRequest(opts)) as JsonObject;
+		// Passbolt wraps every payload in `{ header, body }`; callers only need the body.
+		const response = (await this.helpers.httpRequest(opts)) as PassboltApiResponse<JsonObject>;
+		return response.body;
 	} catch (error) {
 		throw new NodeApiError(this.getNode(), error as JsonObject);
 	}
@@ -451,7 +463,8 @@ export async function passboltApiRequest(
  * Fetches all pages of a paginated Passbolt API endpoint.
  *
  * Iterates using `page` + `limit=PAGE_LIMIT` query parameters until a page
- * returns fewer items than the limit, indicating the last page.
+ * returns fewer items than the limit, indicating the last page, or a page
+ * returns only items already seen (the endpoint does not paginate).
  * Must be called with `.call(this, ...)` from an `IExecuteFunctions` context.
  *
  * @this {IExecuteFunctions} n8n execution context forwarded to `passboltApiRequest`.
@@ -474,6 +487,7 @@ export async function passboltApiRequestAllItems(
 	let page = 1;
 	const limit = PAGE_LIMIT;
 	const allItems: JsonObject[] = [];
+	const seen = new Set<string>();
 
 	let hasMore = true;
 	while (hasMore) {
@@ -484,9 +498,13 @@ export async function passboltApiRequestAllItems(
 			| JsonObject;
 
 		const items = Array.isArray(response) ? response : [response];
-		allItems.push(...items);
+		// Some endpoints (e.g. /groups.json) ignore `page` and return everything every time:
+		// stop as soon as a page brings nothing new instead of looping forever.
+		const fresh = items.filter((item) => !seen.has(String(item.id)));
+		for (const item of fresh) seen.add(String(item.id));
+		allItems.push(...fresh);
 
-		if (items.length < limit) {
+		if (items.length < limit || fresh.length === 0) {
 			hasMore = false;
 		} else {
 			page++;

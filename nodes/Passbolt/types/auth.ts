@@ -21,12 +21,11 @@ export interface PassboltAuthChallengeResponse {
 }
 
 /**
- * Token pair returned by the JWT refresh endpoint.
- * Distinct from {@link PassboltAuthChallengeResponse}: no `verify_token` field.
+ * Body returned by the JWT refresh endpoint.
+ * The rotated refresh token is only sent back as a `refresh_token` cookie.
  */
 export interface PassboltTokenResponse {
 	access_token: string;
-	refresh_token: string;
 }
 
 /**

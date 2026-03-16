@@ -1,4 +1,5 @@
 import type { IExecuteFunctions, JsonObject } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
 
 import {
 	passboltApiRequest,
@@ -6,9 +7,15 @@ import {
 	getCredentialsAndPrivateKey,
 	decryptSecretWithCtx,
 	encryptSecretForSelfWithCtx,
+	encryptSecretForUserWithCtx,
 	getResourceTypeId,
 } from '../GenericFunctions';
-import type { PassboltResource } from '../types';
+import type {
+	PassboltContext,
+	PassboltResource,
+	PassboltSecretClear,
+	PassboltUser,
+} from '../types';
 import {
 	DELETE_SUCCESS,
 	DECRYPTION_FAILED_SENTINEL,
@@ -176,12 +183,62 @@ export async function resourceGetAll(this: IExecuteFunctions, i: number): Promis
 	return resources as JsonObject[];
 }
 
+/** Reads a decrypted secret: JSON for `password-and-description`, a bare password otherwise. */
+function parseSecret(decrypted: string): PassboltSecretClear {
+	try {
+		const parsed = JSON.parse(decrypted) as unknown;
+		if (parsed && typeof parsed === 'object' && 'password' in parsed) {
+			return parsed as PassboltSecretClear;
+		}
+	} catch {
+		// Not JSON: a legacy `password-string` secret.
+	}
+	return { password: decrypted };
+}
+
+/**
+ * Encrypts a secret for every user who has access to the resource, directly or through a
+ * group: Passbolt rejects a secret update that does not carry one entry per user.
+ *
+ * @throws `NodeOperationError` if one of these users has no GPG public key.
+ */
+async function encryptForUsersWithAccess(
+	this: IExecuteFunctions,
+	resourceId: string,
+	plaintext: string,
+	ctx: PassboltContext,
+): Promise<Array<{ user_id: string; data: string }>> {
+	const users = (await passboltApiRequestAllItems.call(
+		this,
+		HttpMethod.GET,
+		PASSBOLT_API.USERS,
+		undefined,
+		{ 'filter[has-access]': resourceId, ...PASSBOLT_CONTAIN.gpgkey },
+		ctx,
+	)) as PassboltUser[];
+
+	return Promise.all(
+		users.map(async (user) => {
+			if (user.id === ctx.userId) {
+				return { user_id: user.id, data: await encryptSecretForSelfWithCtx(plaintext, ctx) };
+			}
+			if (!user.gpgkey?.armored_key) {
+				throw new NodeOperationError(this.getNode(), `User ${user.id} has no GPG public key`);
+			}
+			return {
+				user_id: user.id,
+				data: await encryptSecretForUserWithCtx(plaintext, user.gpgkey.armored_key, ctx),
+			};
+		}),
+	);
+}
+
 /**
  * Updates an existing Passbolt resource.
  *
- * When `password` is provided, fetches the existing resource to preserve the
- * current description (if not explicitly overridden), re-encrypts the secret,
- * and includes it in the PUT body.
+ * When `password` or `description` is provided, decrypts the current secret to keep
+ * the field that does not change, re-encrypts the secret for every user who has
+ * access, and includes the secrets in the PUT body.
  */
 export async function resourceUpdate(this: IExecuteFunctions, i: number): Promise<JsonObject> {
 	const ctx = await getCredentialsAndPrivateKey(this);
@@ -199,23 +256,28 @@ export async function resourceUpdate(this: IExecuteFunctions, i: number): Promis
 	if (updateFields.uri) body.uri = updateFields.uri;
 	if (updateFields.username) body.username = updateFields.username;
 
-	if (updateFields.password) {
-		const existing = await passboltApiRequest.call(
+	// The description of a `password-and-description` resource lives in its encrypted secret.
+	if (updateFields.password || updateFields.description !== undefined) {
+		const existing = (await passboltApiRequest.call(
 			this,
 			HttpMethod.GET,
 			PASSBOLT_API.RESOURCE(resourceId),
 			undefined,
-			undefined,
+			PASSBOLT_CONTAIN.secret,
 			ctx,
-		);
+		)) as PassboltResource;
+		const currentData = existing.secrets?.[0]?.data;
+		if (!currentData) {
+			throw new NodeOperationError(this.getNode(), 'Resource has no secret data', { itemIndex: i });
+		}
+		const current = parseSecret(await decryptSecretWithCtx(currentData, ctx));
 
 		const secretPayload = JSON.stringify({
-			password: updateFields.password,
-			description: updateFields.description ?? (existing.description as string) ?? '',
+			password: updateFields.password || current.password,
+			description: updateFields.description ?? current.description ?? '',
 		});
 
-		const encryptedSecret = await encryptSecretForSelfWithCtx(secretPayload, ctx);
-		body.secrets = [{ data: encryptedSecret }];
+		body.secrets = await encryptForUsersWithAccess.call(this, resourceId, secretPayload, ctx);
 	}
 
 	return passboltApiRequest.call(
