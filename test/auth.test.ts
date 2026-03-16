@@ -40,7 +40,10 @@ describe('GPG login', () => {
 	it('reports a wrong passphrase', async () => {
 		const passbolt = await FakePassbolt.create();
 		const context = executeContext(passbolt, {});
-		context.getCredentials = async () => ({ ...passbolt.credentials, passphrase: 'wrong' });
+		context.getCredentials = (async () => ({
+			...passbolt.credentials,
+			passphrase: 'wrong',
+		})) as typeof context.getCredentials;
 
 		await expect(passboltApiRequest.call(context, 'GET', '/users/me.json')).rejects.toThrow();
 		expect(passbolt.logins).toBe(0);

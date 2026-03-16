@@ -12,14 +12,15 @@ npm run lint         # ESLint check
 npm run lintfix      # ESLint auto-fix
 npm run format       # Prettier format (nodes + credentials)
 npm run format:check # Prettier check, as in CI
-npm run typecheck    # tsc --noEmit
+npm run typecheck    # tsc on nodes, credentials and tests (no emit)
+npm test             # vitest
 ```
 
-CI (`.github/workflows/ci.yml`) runs format:check, lint, typecheck, build and `npm pack --dry-run` on every push to main and every pull request. Publishing happens on a GitHub release (`publish.yml`); the tag must match the `package.json` version.
+CI (`.github/workflows/ci.yml`) runs format:check, lint, typecheck, test, build and `npm pack --dry-run` on every push to main and every pull request. Publishing happens on a GitHub release (`publish.yml`); the tag must match the `package.json` version.
 
 `npm run build` runs `tsc` then `gulp build:icons` (copies `.svg` and `.node.json` files to `dist/nodes`). Both steps are required — the compiled JS won't work without the icon/metadata assets.
 
-There are no automated tests.
+Tests live in `test/` and run against `FakePassbolt` (`test/fakePassbolt.ts`): an in-memory server with a real GPG login, JWT refresh with rotated refresh-token cookie, and routes each test declares with `.on(method, path, handler)`. `executeContext` (`test/context.ts`) builds the `IExecuteFunctions` a handler or the node needs. Each `FakePassbolt` has its own URL, so the module-level token cache never leaks between tests.
 
 ## Architecture
 

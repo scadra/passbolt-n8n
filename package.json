@@ -28,9 +28,9 @@
 	"scripts": {
 		"build": "tsc && gulp build:icons",
 		"dev": "tsc --watch",
-		"format": "prettier nodes credentials --write",
-		"format:check": "prettier nodes credentials --check",
-		"typecheck": "tsc --noEmit",
+		"format": "prettier nodes credentials test --write",
+		"format:check": "prettier nodes credentials test --check",
+		"typecheck": "tsc -p tsconfig.test.json",
 		"test": "vitest run",
 		"lint": "eslint nodes credentials",
 		"lintfix": "eslint nodes credentials --fix",

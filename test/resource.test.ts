@@ -121,7 +121,8 @@ describe('update a password', () => {
 	});
 
 	it('keeps the description when only the password changes, and the reverse', async () => {
-		const passbolt = (await withResources())
+		const passbolt: FakePassbolt = await withResources();
+		passbolt
 			.on('GET', '/users.json', () => [
 				{ id: passbolt.userId, gpgkey: { armored_key: passbolt.user.armoredPublic } },
 			])
