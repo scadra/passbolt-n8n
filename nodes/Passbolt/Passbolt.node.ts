@@ -34,6 +34,7 @@ import { shareOperations, shareFields } from './descriptions/ShareDescription';
 import { utilityOperations, utilityFields } from './descriptions/UtilityDescription';
 import { Resource } from './constants';
 import { Param } from './handlers/utils';
+import { passboltApiTest } from './CredentialTest';
 
 /** Type signature for per-item operation handlers. */
 type HandlerFn = (this: IExecuteFunctions, i: number) => Promise<JsonObject | JsonObject[]>;
@@ -63,6 +64,7 @@ export class Passbolt implements INodeType {
 			{
 				name: 'passboltApi',
 				required: true,
+				testedBy: 'passboltApiTest',
 			},
 		],
 		properties: [
@@ -94,6 +96,10 @@ export class Passbolt implements INodeType {
 			...utilityOperations,
 			...utilityFields,
 		],
+	};
+
+	methods = {
+		credentialTest: { passboltApiTest },
 	};
 
 	/**

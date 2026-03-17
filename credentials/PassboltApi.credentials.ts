@@ -1,4 +1,4 @@
-import type { ICredentialType, ICredentialTestRequest, INodeProperties } from 'n8n-workflow';
+import type { ICredentialType, INodeProperties } from 'n8n-workflow';
 
 /**
  * n8n credential type for the Passbolt password manager API.
@@ -12,22 +12,13 @@ import type { ICredentialType, ICredentialTestRequest, INodeProperties } from 'n
  *   or via `gpg --armor --export-secret-keys <email>`.
  * - **passphrase** — passphrase protecting the private key.
  *
- * The `test` property issues a GET to the unauthenticated `/healthcheck/status.json`
- * endpoint. This verifies that `serverUrl` is reachable and returns a valid response,
- * giving immediate feedback if the URL is wrong or the server is down.
- * Full GPG authentication errors (wrong key / passphrase) are still surfaced at
- * execution time via `NodeApiError` from `passboltApiRequest`.
+ * The credential is tested by the Passbolt node (`testedBy: 'passboltApiTest'`) with a
+ * full GPG login, so a wrong URL, user ID, key or passphrase is reported on save.
  */
 export class PassboltApi implements ICredentialType {
 	name = 'passboltApi';
 	displayName = 'Passbolt API';
 	documentationUrl = 'https://github.com/scadra/passbolt-n8n';
-	test: ICredentialTestRequest = {
-		request: {
-			baseURL: '={{$credentials.serverUrl}}',
-			url: '/healthcheck/status.json',
-		},
-	};
 	properties: INodeProperties[] = [
 		{
 			displayName: 'Server URL',
@@ -72,10 +63,7 @@ export class PassboltApi implements ICredentialType {
 			},
 			default: '',
 			hint: 'The passphrase you set when exporting your private key from Passbolt.',
-			description:
-				'The passphrase used to protect your private key. ' +
-				'Note: the credential test only checks that the server URL is reachable. ' +
-				'An incorrect passphrase or private key will only be detected when the node executes.',
+			description: 'The passphrase used to protect your private key.',
 			required: true,
 		},
 	];

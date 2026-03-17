@@ -28,7 +28,7 @@ export type HttpRequest = (options: IHttpRequestOptions) => Promise<unknown>;
  * Strips trailing slashes from a server URL.
  * Centralises the normalisation that was previously inlined at every credential read site.
  */
-function normalizeServerUrl(url: string): string {
+export function normalizeServerUrl(url: string): string {
 	return url.replace(/\/+$/, '');
 }
 const TOKEN_TTL_MS = 5 * 60 * 1000;
