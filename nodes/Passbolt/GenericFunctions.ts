@@ -21,6 +21,9 @@ import { CHALLENGE_VERSION, PASSBOLT_API } from './constants';
 
 const CHALLENGE_EXPIRY_SECONDS = 600;
 
+/** An n8n HTTP helper: `helpers.httpRequest`, or an adapter for contexts that lack it. */
+export type HttpRequest = (options: IHttpRequestOptions) => Promise<unknown>;
+
 /**
  * Strips trailing slashes from a server URL.
  * Centralises the normalisation that was previously inlined at every credential read site.
@@ -94,17 +97,16 @@ export async function getDecryptedPrivateKey(
 /**
  * Fetches the Passbolt server's OpenPGP public key via `GET /auth/verify.json`.
  *
- * Routes through `context.helpers.httpRequest` so n8n proxy and SSL settings
- * (e.g. "Ignore SSL Issues") are respected. This function is also the natural
- * probe used by n8n's credential-testing infrastructure.
+ * Routes through the given n8n HTTP helper so n8n proxy and SSL settings
+ * (e.g. "Ignore SSL Issues") are respected.
  *
- * @param context - n8n execution context providing `helpers.httpRequest`.
+ * @param http - n8n HTTP helper.
  * @param serverUrl - Base URL of the Passbolt instance (no trailing slash).
  * @returns The server's parsed OpenPGP public key.
  * @throws If the HTTP request fails or the response body cannot be parsed.
  */
 export async function getServerPublicKey(
-	context: IExecuteFunctions,
+	http: HttpRequest,
 	serverUrl: string,
 ): Promise<openpgp.Key> {
 	const opts: IHttpRequestOptions = {
@@ -112,7 +114,7 @@ export async function getServerPublicKey(
 		url: `${serverUrl}${PASSBOLT_API.AUTH_VERIFY}`,
 		headers: { 'Content-Type': 'application/json' },
 	};
-	const json = (await context.helpers.httpRequest(opts)) as PassboltApiResponse<{
+	const json = (await http(opts)) as PassboltApiResponse<{
 		fingerprint: string;
 		keydata: string;
 	}>;
@@ -225,20 +227,23 @@ export async function encryptForUser(
  * 3. POST the encrypted challenge to `/auth/jwt/login.json` (via n8n HTTP helper).
  * 4. Decrypt the server's response and verify the `verify_token` matches to prevent MITM.
  *
- * @param context - n8n execution context providing `helpers.httpRequest`.
+ * Throws plain `Error`s so it can run outside a node execution (credential test);
+ * {@link getAccessToken} turns them into `NodeOperationError`s.
+ *
+ * @param http - n8n HTTP helper.
  * @param serverUrl - Base URL of the Passbolt instance (no trailing slash).
  * @param userId - UUID of the authenticating user.
  * @param privateKey - The user's decrypted OpenPGP private key.
  * @returns A fresh `TokenCache` entry containing access/refresh tokens and expiry.
  * @throws If the login HTTP request fails or the server's `verify_token` does not match.
  */
-async function authenticate(
-	context: IExecuteFunctions,
+export async function authenticate(
+	http: HttpRequest,
 	serverUrl: string,
 	userId: string,
 	privateKey: openpgp.PrivateKey,
 ): Promise<TokenCache> {
-	const serverPublicKey = await getServerPublicKey(context, serverUrl);
+	const serverPublicKey = await getServerPublicKey(http, serverUrl);
 
 	const verifyToken = uuidv4();
 	const challengePayload: PassboltAuthChallenge = {
@@ -261,7 +266,7 @@ async function authenticate(
 			headers: { 'Content-Type': 'application/json' },
 			body: { user_id: userId, challenge: encryptedChallenge },
 		};
-		loginJson = (await context.helpers.httpRequest(opts)) as PassboltApiResponse<{
+		loginJson = (await http(opts)) as PassboltApiResponse<{
 			challenge: string;
 		}>;
 	} catch (error) {
@@ -271,7 +276,7 @@ async function authenticate(
 		const sanitizedError = rawError
 			.replace(/-----BEGIN PGP[^-]*-----[\s\S]*?-----END PGP[^-]*-----/g, '[PGP BLOCK REDACTED]')
 			.slice(0, 200);
-		throw new NodeOperationError(context.getNode(), `Passbolt auth failed: ${sanitizedError}`);
+		throw new Error(`Passbolt auth failed: ${sanitizedError}`);
 	}
 
 	const decryptedResponse = await decryptMessage(loginJson.body.challenge, privateKey);
@@ -279,20 +284,11 @@ async function authenticate(
 	try {
 		responseData = JSON.parse(decryptedResponse) as PassboltAuthChallengeResponse;
 	} catch {
-		throw new NodeApiError(
-			context.getNode(),
-			{},
-			{
-				message: 'Server challenge response is not valid JSON after decryption',
-			},
-		);
+		throw new Error('Server challenge response is not valid JSON after decryption');
 	}
 
 	if (responseData.verify_token !== verifyToken) {
-		throw new NodeOperationError(
-			context.getNode(),
-			'Server verify_token mismatch — possible MITM attack',
-		);
+		throw new Error('Server verify_token mismatch — possible MITM attack');
 	}
 
 	return {
@@ -308,14 +304,14 @@ async function authenticate(
  * Returns `null` on any failure so the caller can fall through to full re-authentication
  * without surfacing transient network or parse errors.
  *
- * @param context - n8n execution context providing `helpers.httpRequest`.
+ * @param http - n8n HTTP helper.
  * @param serverUrl - Base URL of the Passbolt instance (no trailing slash).
  * @param userId - UUID of the authenticating user.
  * @param refreshToken - The current refresh token.
  * @returns A fresh `TokenCache` entry, or `null` if the refresh failed.
  */
 async function refreshAccessToken(
-	context: IExecuteFunctions,
+	http: HttpRequest,
 	serverUrl: string,
 	userId: string,
 	refreshToken: string,
@@ -331,7 +327,7 @@ async function refreshAccessToken(
 			returnFullResponse: true,
 		};
 		// httpRequest throws on non-2xx, which the outer catch converts to null.
-		const response = (await context.helpers.httpRequest(opts)) as {
+		const response = (await http(opts)) as {
 			body: PassboltApiResponse<PassboltTokenResponse>;
 			headers: Record<string, string | string[] | undefined>;
 		};
@@ -384,15 +380,21 @@ async function getAccessToken(
 		return cached.accessToken;
 	}
 
+	const http: HttpRequest = async (opts) => context.helpers.httpRequest(opts);
 	if (cached?.refreshToken) {
-		const refreshed = await refreshAccessToken(context, serverUrl, userId, cached.refreshToken);
+		const refreshed = await refreshAccessToken(http, serverUrl, userId, cached.refreshToken);
 		if (refreshed) {
 			tokenCache.set(cacheKey, refreshed);
 			return refreshed.accessToken;
 		}
 	}
 
-	const tokens = await authenticate(context, serverUrl, userId, privateKey);
+	let tokens: TokenCache;
+	try {
+		tokens = await authenticate(http, serverUrl, userId, privateKey);
+	} catch (error) {
+		throw new NodeOperationError(context.getNode(), error as Error);
+	}
 	tokenCache.set(cacheKey, tokens);
 	return tokens.accessToken;
 }
