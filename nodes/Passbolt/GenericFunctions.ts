@@ -45,8 +45,10 @@ interface TokenCache {
 }
 
 /**
- * In-process JWT cache keyed by `${serverUrl}::${userId}`.
+ * In-process JWT cache keyed by `${serverUrl}::${userId}::${fingerprint}`.
  * Shared across all concurrent executions; evicted lazily on write and periodically.
+ * The key fingerprint is part of the key: a credential must hold the user's private
+ * key to reuse their tokens, a server URL and a user ID are not enough.
  */
 const tokenCache = new Map<string, TokenCache>();
 
@@ -375,7 +377,7 @@ async function getAccessToken(
 	userId: string,
 	privateKey: openpgp.PrivateKey,
 ): Promise<string> {
-	const cacheKey = `${serverUrl}::${userId}`;
+	const cacheKey = `${serverUrl}::${userId}::${privateKey.getFingerprint()}`;
 	const cached = tokenCache.get(cacheKey);
 
 	if (cached && cached.expiresAt > Date.now() + TOKEN_REFRESH_BUFFER_MS) {

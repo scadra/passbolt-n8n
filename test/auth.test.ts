@@ -3,7 +3,7 @@ import * as openpgp from 'openpgp';
 
 import { passboltApiRequest } from '../nodes/Passbolt/GenericFunctions';
 import { executeContext } from './context';
-import { FakePassbolt } from './fakePassbolt';
+import { FakePassbolt, generateKey } from './fakePassbolt';
 
 describe('GPG login', () => {
 	it('logs in, then sends the access token', async () => {
@@ -26,6 +26,21 @@ describe('GPG login', () => {
 		await passboltApiRequest.call(context, 'GET', '/users/me.json');
 
 		expect(passbolt.logins).toBe(1);
+	});
+
+	it('does not share tokens with a credential holding another key', async () => {
+		const passbolt = (await FakePassbolt.create()).on('GET', '/users/me.json', () => ({}));
+		await passboltApiRequest.call(executeContext(passbolt, {}), 'GET', '/users/me.json');
+
+		const mallory = await generateKey('mallory');
+		const impostor = executeContext(passbolt, {});
+		impostor.getCredentials = (async () => ({
+			...passbolt.credentials,
+			privateKey: mallory.armoredPrivate,
+		})) as typeof impostor.getCredentials;
+
+		await expect(passboltApiRequest.call(impostor, 'GET', '/users/me.json')).rejects.toThrow();
+		expect(passbolt.paths().filter((p) => p === '/users/me.json')).toHaveLength(1);
 	});
 
 	it('refuses a server that does not return the verify token', async () => {
