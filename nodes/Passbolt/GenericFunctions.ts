@@ -272,7 +272,8 @@ export async function authenticate(
 	} catch (error) {
 		// Strip PGP-armored blocks from the error (may contain key material or token data)
 		// and truncate to prevent leaking full server responses into logs.
-		const rawError = String((error as Error).message ?? error);
+		const rawError =
+			passboltErrorDetails(error)?.message ?? String((error as Error).message ?? error);
 		const sanitizedError = rawError
 			.replace(/-----BEGIN PGP[^-]*-----[\s\S]*?-----END PGP[^-]*-----/g, '[PGP BLOCK REDACTED]')
 			.slice(0, 200);
@@ -441,8 +442,29 @@ export async function passboltApiRequest(
 		const response = (await this.helpers.httpRequest(opts)) as PassboltApiResponse<JsonObject>;
 		return response.body;
 	} catch (error) {
-		throw new NodeApiError(this.getNode(), error as JsonObject);
+		throw new NodeApiError(this.getNode(), error as JsonObject, passboltErrorDetails(error));
 	}
+}
+
+/**
+ * Reads Passbolt's error envelope (`header.message`, validation errors in `body`) from a
+ * failed HTTP request, so n8n shows "Could not validate resource data." and which field
+ * failed instead of a generic "Bad request".
+ */
+function passboltErrorDetails(
+	error: unknown,
+): { message: string; description?: string } | undefined {
+	const response = (error as { response?: { data?: unknown; body?: unknown } }).response;
+	const envelope = (response?.data ?? response?.body) as
+		| { header?: { message?: unknown }; body?: unknown }
+		| undefined;
+	const message = envelope?.header?.message;
+	if (typeof message !== 'string' || message === '') return undefined;
+	const details = envelope?.body;
+	return {
+		message,
+		description: details && typeof details === 'object' ? JSON.stringify(details) : undefined,
+	};
 }
 
 /**

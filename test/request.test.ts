@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { getResourceTypeId, passboltApiRequest } from '../nodes/Passbolt/GenericFunctions';
 import { executeContext } from './context';
-import { FakePassbolt } from './fakePassbolt';
+import { FakePassbolt, HttpError } from './fakePassbolt';
 
 describe('passboltApiRequest', () => {
 	it('returns the body of the Passbolt envelope', async () => {
@@ -43,6 +43,25 @@ describe('passboltApiRequest', () => {
 		})) as typeof context.getCredentials;
 		await passboltApiRequest.call(context, 'GET', '/users/me.json');
 		expect(insecure.calls.map((c) => c.skipSslCertificateValidation)).toEqual([true, true, true]);
+	});
+
+	it('shows the Passbolt error message and the fields that failed', async () => {
+		const passbolt = (await FakePassbolt.create()).on('PUT', '/resources/r1.json', () => {
+			throw new HttpError('400', 'Could not validate resource data.', {
+				name: { _required: 'A name is required.' },
+			});
+		});
+		const request = passboltApiRequest.call(
+			executeContext(passbolt, {}),
+			'PUT',
+			'/resources/r1.json',
+			{ name: '' },
+		);
+		await expect(request).rejects.toMatchObject({
+			message: 'Could not validate resource data.',
+			description: '{"name":{"_required":"A name is required."}}',
+			httpCode: '400',
+		});
 	});
 
 	it('wraps HTTP errors', async () => {

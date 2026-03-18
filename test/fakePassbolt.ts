@@ -43,12 +43,17 @@ export async function decryptWith(armored: string, key: Key): Promise<string> {
 
 type Route = (req: IHttpRequestOptions) => unknown;
 
+/** Shaped like the error n8n's `httpRequest` throws: the Passbolt envelope in `response.data`. */
 export class HttpError extends Error {
+	response: { status: number; data: { header: { message: string }; body: unknown } };
+
 	constructor(
 		public httpCode: string,
 		message: string,
+		body: unknown = null,
 	) {
-		super(message);
+		super(`Request failed with status code ${httpCode}`);
+		this.response = { status: Number(httpCode), data: { header: { message }, body } };
 	}
 }
 
