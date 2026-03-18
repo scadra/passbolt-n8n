@@ -28,6 +28,23 @@ describe('passboltApiRequest', () => {
 		expect(call?.qs).toEqual({ a: 1 });
 	});
 
+	it('skips TLS checks only when the credential asks for it', async () => {
+		const passbolt = (await FakePassbolt.create()).on('GET', '/users/me.json', () => ({}));
+		const strict = executeContext(passbolt, {});
+		await passboltApiRequest.call(strict, 'GET', '/users/me.json');
+		expect(passbolt.calls.every((c) => !c.skipSslCertificateValidation)).toBe(true);
+
+		const insecure = await FakePassbolt.create();
+		insecure.on('GET', '/users/me.json', () => ({}));
+		const context = executeContext(insecure, {});
+		context.getCredentials = (async () => ({
+			...insecure.credentials,
+			allowUnauthorizedCerts: true,
+		})) as typeof context.getCredentials;
+		await passboltApiRequest.call(context, 'GET', '/users/me.json');
+		expect(insecure.calls.map((c) => c.skipSslCertificateValidation)).toEqual([true, true, true]);
+	});
+
 	it('wraps HTTP errors', async () => {
 		const passbolt = await FakePassbolt.create();
 		await expect(

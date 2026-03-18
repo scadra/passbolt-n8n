@@ -34,6 +34,7 @@ export async function passboltApiTest(
 			body: options.body,
 			qs: options.qs,
 			json: true,
+			rejectUnauthorized: credentials.allowUnauthorizedCerts !== true,
 		});
 
 	try {

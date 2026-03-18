@@ -361,18 +361,12 @@ function readCookie(setCookie: string | string[] | undefined, name: string): str
  * 2. Attempt a silent refresh using the stored refresh token.
  * 3. Fall back to a full GPG challenge-response authentication.
  *
- * @param context - n8n execution context threaded through to all HTTP helpers.
- * @param serverUrl - Base URL of the Passbolt instance (no trailing slash).
- * @param userId - UUID of the authenticating user.
- * @param privateKey - The user's decrypted OpenPGP private key (used only for full auth).
+ * @param ef - n8n execution context threaded through to all HTTP helpers.
+ * @param ctx - Resolved credentials; the private key is only used for a full login.
  * @returns A valid JWT access token string.
  */
-async function getAccessToken(
-	context: IExecuteFunctions,
-	serverUrl: string,
-	userId: string,
-	privateKey: openpgp.PrivateKey,
-): Promise<string> {
+async function getAccessToken(ef: IExecuteFunctions, ctx: PassboltContext): Promise<string> {
+	const { serverUrl, userId, privateKey } = ctx;
 	const cacheKey = `${serverUrl}::${userId}::${privateKey.getFingerprint()}`;
 	const cached = tokenCache.get(cacheKey);
 
@@ -380,7 +374,8 @@ async function getAccessToken(
 		return cached.accessToken;
 	}
 
-	const http: HttpRequest = async (opts) => context.helpers.httpRequest(opts);
+	const http: HttpRequest = async (opts) =>
+		ef.helpers.httpRequest({ ...opts, skipSslCertificateValidation: ctx.allowUnauthorizedCerts });
 	if (cached?.refreshToken) {
 		const refreshed = await refreshAccessToken(http, serverUrl, userId, cached.refreshToken);
 		if (refreshed) {
@@ -393,7 +388,7 @@ async function getAccessToken(
 	try {
 		tokens = await authenticate(http, serverUrl, userId, privateKey);
 	} catch (error) {
-		throw new NodeOperationError(context.getNode(), error as Error);
+		throw new NodeOperationError(ef.getNode(), error as Error);
 	}
 	tokenCache.set(cacheKey, tokens);
 	return tokens.accessToken;
@@ -423,31 +418,18 @@ export async function passboltApiRequest(
 	qs?: Record<string, string | number | boolean>,
 	ctx?: PassboltContext,
 ): Promise<JsonObject> {
-	let serverUrl: string;
-	let userId: string;
-	let privateKey: openpgp.PrivateKey;
-
-	if (ctx) {
-		serverUrl = ctx.serverUrl;
-		userId = ctx.userId;
-		privateKey = ctx.privateKey;
-	} else {
-		const credentials = await this.getCredentials<PassboltApiCredentials>('passboltApi');
-		serverUrl = normalizeServerUrl(credentials.serverUrl);
-		userId = credentials.userId;
-		privateKey = await getDecryptedPrivateKey(credentials.privateKey, credentials.passphrase);
-	}
-
-	const accessToken = await getAccessToken(this, serverUrl, userId, privateKey);
+	const context = ctx ?? (await getCredentialsAndPrivateKey(this));
+	const accessToken = await getAccessToken(this, context);
 
 	const opts: IHttpRequestOptions = {
 		method,
-		url: `${serverUrl}${endpoint}`,
+		url: `${context.serverUrl}${endpoint}`,
 		headers: {
 			Authorization: `Bearer ${accessToken}`,
 			'Content-Type': 'application/json',
 		},
 		qs: qs ?? {},
+		skipSslCertificateValidation: context.allowUnauthorizedCerts,
 	};
 
 	if (body && Object.keys(body).length > 0) {
@@ -596,7 +578,12 @@ export async function getCredentialsAndPrivateKey(ef: IExecuteFunctions): Promis
 	const credentials = await ef.getCredentials<PassboltApiCredentials>('passboltApi');
 	const serverUrl = normalizeServerUrl(credentials.serverUrl);
 	const privateKey = await getDecryptedPrivateKey(credentials.privateKey, credentials.passphrase);
-	return { serverUrl, userId: credentials.userId, privateKey };
+	return {
+		serverUrl,
+		userId: credentials.userId,
+		privateKey,
+		allowUnauthorizedCerts: credentials.allowUnauthorizedCerts === true,
+	};
 }
 
 /**

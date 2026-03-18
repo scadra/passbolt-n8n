@@ -4,4 +4,5 @@ export interface PassboltApiCredentials {
 	userId: string;
 	privateKey: string;
 	passphrase: string;
+	allowUnauthorizedCerts?: boolean;
 }

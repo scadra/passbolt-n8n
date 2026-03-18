@@ -66,5 +66,14 @@ export class PassboltApi implements ICredentialType {
 			description: 'The passphrase used to protect your private key.',
 			required: true,
 		},
+		{
+			displayName: 'Ignore SSL Issues (Insecure)',
+			name: 'allowUnauthorizedCerts',
+			type: 'boolean',
+			default: false,
+			description:
+				'Whether to connect even if the TLS certificate of the server cannot be verified. ' +
+				'Only for a test server with a self-signed certificate.',
+		},
 	];
 }

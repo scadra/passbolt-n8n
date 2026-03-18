@@ -8,4 +8,6 @@ export interface PassboltContext {
 	readonly serverUrl: string;
 	readonly userId: string;
 	readonly privateKey: openpgp.PrivateKey;
+	/** Skip TLS certificate checks (self-signed Passbolt). */
+	readonly allowUnauthorizedCerts?: boolean;
 }
