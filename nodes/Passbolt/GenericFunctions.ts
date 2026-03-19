@@ -589,14 +589,32 @@ export async function encryptSecretForSelf(
 }
 
 /**
- * Reads the `passboltApi` credential once, decrypts the private key, and
- * returns a `PassboltContext` that can be forwarded to subsequent API calls
- * to avoid repeated key decryptions within the same handler invocation.
+ * Contexts already resolved for an execution. n8n uses one `IExecuteFunctions` per node
+ * execution, so the private key is decrypted once per run, not once per request, page
+ * or item; the entry goes away with the execution.
+ */
+const executionContexts = new WeakMap<IExecuteFunctions, Promise<PassboltContext>>();
+
+/**
+ * Reads the `passboltApi` credential, decrypts the private key, and returns a
+ * `PassboltContext` that can be forwarded to subsequent API calls. Memoized per
+ * execution (see {@link executionContexts}).
  *
  * @param ef - n8n execution context providing credential access.
  * @returns A fully resolved `PassboltContext`.
  */
 export async function getCredentialsAndPrivateKey(ef: IExecuteFunctions): Promise<PassboltContext> {
+	let context = executionContexts.get(ef);
+	if (!context) {
+		context = resolveContext(ef);
+		executionContexts.set(ef, context);
+		// A failure (wrong passphrase) must not stick: the next item tries again.
+		context.catch(() => executionContexts.delete(ef));
+	}
+	return context;
+}
+
+async function resolveContext(ef: IExecuteFunctions): Promise<PassboltContext> {
 	const credentials = await ef.getCredentials<PassboltApiCredentials>('passboltApi');
 	const serverUrl = normalizeServerUrl(credentials.serverUrl);
 	const privateKey = await getDecryptedPrivateKey(credentials.privateKey, credentials.passphrase);
