@@ -36,9 +36,12 @@ This is an **n8n community node package** that integrates the [Passbolt](https:/
 
 Passbolt uses end-to-end GPG encryption with JWT auth. `GenericFunctions.ts` implements:
 
-1. **Challenge-response auth** (`authenticate`): builds a JSON challenge, encrypts it with the server's public key (signed with user's private key), POSTs to `/auth/jwt/login.json`, decrypts the server's response to extract JWT tokens, verifies the `verify_token` matches to prevent MITM.
-2. **Token caching**: an in-process `Map<string, TokenCache>` keyed by `serverUrl::userId` caches JWT tokens and tries refresh before full re-auth.
-3. **Secret encryption**: secrets are stored as JSON `{ password, description }` encrypted with OpenPGP. `encryptSecretForSelf` derives the public key from the user's private key. `encryptSecretForUser` fetches the recipient's armored public key from the API.
+1. **Challenge-response auth** (`authenticate`): builds a JSON challenge, encrypts it with the server's public key (signed with user's private key), POSTs to `/auth/jwt/login.json`, decrypts the server's response to extract JWT tokens, verifies the `verify_token` matches to prevent MITM. It takes an `HttpRequest` function and throws plain `Error`s, so the credential test (`CredentialTest.ts`, wired with `testedBy`) can run it through the legacy `helpers.request`.
+2. **Token caching**: an in-process `Map<string, TokenCache>` keyed by `serverUrl::userId::keyFingerprint` caches JWT tokens. On expiry it refreshes with `{ user_id, refresh_token }` in the body; Passbolt rotates the refresh token and returns the new one only in a `refresh_token` cookie. A failed refresh falls back to a full login.
+3. **Per-execution context**: `getCredentialsAndPrivateKey` memoizes the decrypted key per `IExecuteFunctions` (WeakMap), so the key is decrypted once per run.
+4. **Secret encryption**: secrets are stored as JSON `{ password, description }` encrypted with OpenPGP. `encryptSecretForSelf` derives the public key from the user's private key. `encryptSecretForUser` fetches the recipient's armored public key from the API. Updating a secret re-encrypts it for every user with access (`filter[has-access]`).
+
+Passbolt wraps every response in `{ header, body }`: `passboltApiRequest` returns `body`, and turns `header.message` plus validation errors into the `NodeApiError` message. Known API quirks: `/groups.json` ignores `page` (the paginator stops on a page with nothing new), and moving a folder needs `PUT /move/folder/:id.json` (`folder_parent_id` is ignored on `PUT /folders/:id.json`).
 
 ### Node structure
 

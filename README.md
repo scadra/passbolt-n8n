@@ -42,6 +42,14 @@ You need the following from your Passbolt instance:
 | **User ID** | Your Passbolt user UUID (found in your profile) |
 | **Private Key** | Your OpenPGP private key in armored format |
 | **Passphrase** | The passphrase that protects your private key |
+| **Ignore SSL Issues** | Only for a test server with a self-signed certificate |
+
+When you save the credential, n8n tests it with a real GPG login: a wrong URL, user ID,
+private key or passphrase is reported right away.
+
+> **Tip:** create a dedicated Passbolt user for n8n and share with it only the passwords
+> and folders your workflows need. Every action of the node shows up in Passbolt under
+> that user.
 
 ### How to export your private key
 
@@ -86,10 +94,13 @@ gpg --armor --export-secret-keys your@email.com
 
 Passbolt uses end-to-end GPG encryption. This node handles the full authentication and encryption flow:
 
-1. **Authentication**: GPG challenge-response + JWT token exchange
+1. **Authentication**: GPG challenge-response + JWT token exchange. Tokens are cached per
+   server, user and private key, and renewed with the refresh token.
 2. **Creating secrets**: Encrypts with your public key before sending to the server
 3. **Reading secrets**: Fetches encrypted data from the server and decrypts with your private key
-4. **Sharing**: Decrypts the secret, then re-encrypts it with each recipient's public key
+4. **Updating**: A new password or description is re-encrypted for every user who has
+   access to the password
+5. **Sharing**: Decrypts the secret, then re-encrypts it with each recipient's public key
 
 ## Development
 
@@ -103,8 +114,10 @@ npm run build
 # Watch mode
 npm run dev
 
-# Lint
+# Lint, typecheck and tests
 npm run lint
+npm run typecheck
+npm test
 ```
 
 ## License

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { IHttpRequestOptions } from 'n8n-workflow';
 
 import { passboltApiRequestAllItems } from '../nodes/Passbolt/GenericFunctions';
@@ -36,6 +36,15 @@ describe('passboltApiRequestAllItems', () => {
 		);
 
 		expect(all).toHaveLength(102);
+	});
+
+	it('reads the credential once for all the pages', async () => {
+		const passbolt = (await FakePassbolt.create()).on('GET', '/folders.json', paginated);
+		const context = executeContext(passbolt, {});
+		const getCredentials = vi.spyOn(context, 'getCredentials');
+		await passboltApiRequestAllItems.call(context, 'GET', '/folders.json');
+
+		expect(getCredentials).toHaveBeenCalledTimes(1);
 	});
 
 	it('keeps the filters on every page', async () => {
