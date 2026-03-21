@@ -81,12 +81,13 @@ export const folderFields: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Parent Folder ID',
+				displayName: 'Parent Folder Name or ID',
 				name: 'folder_parent_id',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getFolders' },
 				default: '',
-				hint: 'Use the output of a "Get Many" folders operation.',
-				description: 'UUID of the parent folder (leave empty for root).',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 		],
 	},
@@ -166,11 +167,13 @@ export const folderFields: INodeProperties[] = [
 				description: 'Filter folders by name (partial match).',
 			},
 			{
-				displayName: 'Has Parent',
+				displayName: 'Parent Folder Name or ID',
 				name: 'filter[has-parent]',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getFolders' },
 				default: '',
-				description: 'Filter by parent folder UUID.',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 		],
 	},
@@ -206,11 +209,13 @@ export const folderFields: INodeProperties[] = [
 				description: 'New name for the folder.',
 			},
 			{
-				displayName: 'Parent Folder ID',
+				displayName: 'Parent Folder Name or ID',
 				name: 'folder_parent_id',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getFolders' },
 				default: '',
-				description: 'Move folder to a different parent (UUID).',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 		],
 	},

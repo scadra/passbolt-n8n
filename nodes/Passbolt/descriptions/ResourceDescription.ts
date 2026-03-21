@@ -101,12 +101,13 @@ export const resourceFields: INodeProperties[] = [
 				description: 'A description or note for the resource.',
 			},
 			{
-				displayName: 'Folder ID',
+				displayName: 'Folder Name or ID',
 				name: 'folder_parent_id',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getFolders' },
 				default: '',
-				description: 'UUID of the parent folder.',
-				hint: 'Use the output of a "Get Many" folders operation.',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 			{
 				displayName: 'URI',
@@ -209,12 +210,14 @@ export const resourceFields: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Folder ID',
+				displayName: 'Folder Name or ID',
 				name: 'filter[has-parent]',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getFolders' },
 				default: '',
 				description:
-					'Return only resources located in this folder (UUID). Subfolders are not included.',
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+				hint: 'Subfolders are not included.',
 			},
 			{
 				displayName: 'Favorite Only',
