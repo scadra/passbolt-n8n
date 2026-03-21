@@ -22,6 +22,10 @@ export function executeContext(
 			if (value === undefined && fallback === undefined) {
 				throw new Error(`Missing parameter ${name} for item ${i}`);
 			}
+			// Resource locators: what `extractValue: true` returns.
+			if (value && typeof value === 'object' && '__rl' in value) {
+				return (value as unknown as { value: unknown }).value;
+			}
 			return value ?? fallback;
 		},
 		getCredentials: async () => passbolt.credentials,

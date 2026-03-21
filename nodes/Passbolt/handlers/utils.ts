@@ -35,6 +35,11 @@ export enum Param {
 	ENCRYPTED_DATA = 'encryptedData',
 }
 
+/** Reads an ID parameter: a resource locator (list or ID mode) or a plain string. */
+export function getId(this: IExecuteFunctions, name: Param, i: number): string {
+	return this.getNodeParameter(name, i, '', { extractValue: true }) as string;
+}
+
 /**
  * Reads the `filters` node parameter for item `i` and returns a query-string
  * object with empty strings and `false` values removed.
