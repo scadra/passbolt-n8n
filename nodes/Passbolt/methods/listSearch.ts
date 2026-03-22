@@ -29,6 +29,36 @@ export async function searchFolders(
 	};
 }
 
+interface User {
+	id: string;
+	username: string;
+	active?: boolean;
+	profile?: { first_name?: string; last_name?: string };
+}
+
+/** Active users whose name or email contains the filter (searched by the server). */
+export async function searchUsers(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
+	const users = (await passboltApiRequestAllItems.call(
+		this,
+		HttpMethod.GET,
+		PASSBOLT_API.USERS,
+		undefined,
+		filter ? { 'filter[search]': filter } : {},
+	)) as unknown as User[];
+	return {
+		results: users
+			.filter((u) => u.active !== false)
+			.map((u) => {
+				const fullName = [u.profile?.first_name, u.profile?.last_name].filter(Boolean).join(' ');
+				return { name: fullName ? `${fullName} (${u.username})` : u.username, value: u.id };
+			})
+			.sort(byName),
+	};
+}
+
 const RESOURCE_PAGE = 100;
 const RESOURCE_RESULTS = 50;
 

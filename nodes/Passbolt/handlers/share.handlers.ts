@@ -192,7 +192,7 @@ export async function shareResource(this: IExecuteFunctions, i: number): Promise
 	let secrets: Array<Record<string, string>>;
 
 	if (shareWith === ShareTarget.USER) {
-		const shareUserId = this.getNodeParameter(Param.SHARE_USER_ID, i) as string;
+		const shareUserId = getId.call(this, Param.SHARE_USER_ID, i);
 		({ permissions, secrets } = await buildUserShare.call(
 			this,
 			shareUserId,

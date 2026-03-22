@@ -1,7 +1,7 @@
 import type { ILoadOptionsFunctions } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
-import { searchFolders, searchResources } from '../nodes/Passbolt/methods/listSearch';
+import { searchFolders, searchResources, searchUsers } from '../nodes/Passbolt/methods/listSearch';
 import { getFolders } from '../nodes/Passbolt/methods/loadOptions';
 import { executeContext } from './context';
 import { FakePassbolt } from './fakePassbolt';
@@ -67,5 +67,30 @@ describe('searchResources', () => {
 		// "Password 2", "Password 20"-"29" and "Password 200"-"249" are spread over three pages.
 		expect(result.results).toHaveLength(61);
 		expect(result.paginationToken).toBeUndefined();
+	});
+});
+
+describe('searchUsers', () => {
+	it('shows the name and the email of active users', async () => {
+		const passbolt = (await FakePassbolt.create()).on('GET', '/users.json', () => [
+			{
+				id: 'u2',
+				username: 'betty@passbolt.test',
+				profile: { first_name: 'Betty', last_name: 'Holberton' },
+			},
+			{
+				id: 'u1',
+				username: 'ada@passbolt.test',
+				profile: { first_name: 'Ada', last_name: 'Lovelace' },
+			},
+			{ id: 'u3', username: 'gone@passbolt.test', active: false },
+		]);
+		const result = await searchUsers.call(loadOptionsContext(passbolt), 'passbolt');
+
+		expect(result.results).toEqual([
+			{ name: 'Ada Lovelace (ada@passbolt.test)', value: 'u1' },
+			{ name: 'Betty Holberton (betty@passbolt.test)', value: 'u2' },
+		]);
+		expect(passbolt.calls.at(-1)?.qs).toMatchObject({ 'filter[search]': 'passbolt' });
 	});
 });

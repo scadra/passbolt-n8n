@@ -1,5 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { locator } from './locator';
+
 export const userOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -33,21 +35,13 @@ export const userFields: INodeProperties[] = [
 	// ----------------------------------
 	//         user: get
 	// ----------------------------------
-	{
-		displayName: 'User ID',
+	locator({
+		displayName: 'User',
 		name: 'userId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" users operation.',
-		description: 'UUID of the user to retrieve.',
-		displayOptions: {
-			show: {
-				resource: ['user'],
-				operation: ['get'],
-			},
-		},
-	},
+		searchListMethod: 'searchUsers',
+		description: 'The user to retrieve',
+		displayOptions: { show: { resource: ['user'], operation: ['get'] } },
+	}),
 
 	// ----------------------------------
 	//         user: getAll
