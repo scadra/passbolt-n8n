@@ -24,7 +24,7 @@ import {
 	ResourceTypeSlug,
 	HttpMethod,
 } from '../constants';
-import { Param } from './utils';
+import { getId, Param } from './utils';
 
 /**
  * Creates a new Passbolt resource (password entry).
@@ -81,7 +81,7 @@ export async function resourceCreate(this: IExecuteFunctions, i: number): Promis
 
 /** Deletes a Passbolt resource by ID. */
 export async function resourceDelete(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-	const resourceId = this.getNodeParameter(Param.RESOURCE_ID, i) as string;
+	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
 	await passboltApiRequest.call(this, HttpMethod.DELETE, PASSBOLT_API.RESOURCE(resourceId));
 	return DELETE_SUCCESS;
 }
@@ -94,7 +94,7 @@ export async function resourceDelete(this: IExecuteFunctions, i: number): Promis
  */
 export async function resourceGet(this: IExecuteFunctions, i: number): Promise<JsonObject> {
 	const ctx = await getCredentialsAndPrivateKey(this);
-	const resourceId = this.getNodeParameter(Param.RESOURCE_ID, i) as string;
+	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
 
 	const resource = (await passboltApiRequest.call(
 		this,
@@ -242,7 +242,7 @@ async function encryptForUsersWithAccess(
  */
 export async function resourceUpdate(this: IExecuteFunctions, i: number): Promise<JsonObject> {
 	const ctx = await getCredentialsAndPrivateKey(this);
-	const resourceId = this.getNodeParameter(Param.RESOURCE_ID, i) as string;
+	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
 	const updateFields = this.getNodeParameter(Param.UPDATE_FIELDS, i) as {
 		name?: string;
 		description?: string;

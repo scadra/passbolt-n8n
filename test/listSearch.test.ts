@@ -1,7 +1,7 @@
 import type { ILoadOptionsFunctions } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
-import { searchFolders } from '../nodes/Passbolt/methods/listSearch';
+import { searchFolders, searchResources } from '../nodes/Passbolt/methods/listSearch';
 import { getFolders } from '../nodes/Passbolt/methods/loadOptions';
 import { executeContext } from './context';
 import { FakePassbolt } from './fakePassbolt';
@@ -36,5 +36,36 @@ describe('getFolders', () => {
 			{ name: 'Infra', value: 'f1' },
 		]);
 		expect(passbolt.calls.at(-1)?.qs).not.toHaveProperty('filter[search]');
+	});
+});
+
+describe('searchResources', () => {
+	const resources = Array.from({ length: 250 }, (_, n) => ({ id: `r${n}`, name: `Password ${n}` }));
+
+	async function withResources() {
+		return (await FakePassbolt.create()).on('GET', '/resources.json', (req) => {
+			const { page, limit } = req.qs as { page: number; limit: number };
+			return resources.slice((page - 1) * limit, page * limit);
+		});
+	}
+
+	it('filters the names itself and returns the next page to read', async () => {
+		const passbolt = await withResources();
+		const first = await searchResources.call(loadOptionsContext(passbolt));
+		expect(first.results).toHaveLength(100);
+		expect(first.paginationToken).toBe('2');
+
+		const last = await searchResources.call(loadOptionsContext(passbolt), undefined, '3');
+		expect(last.results).toHaveLength(50);
+		expect(last.paginationToken).toBeUndefined();
+	});
+
+	it('reads further pages until enough names match', async () => {
+		const passbolt = await withResources();
+		const result = await searchResources.call(loadOptionsContext(passbolt), 'password 2');
+
+		// "Password 2", "Password 20"-"29" and "Password 200"-"249" are spread over three pages.
+		expect(result.results).toHaveLength(61);
+		expect(result.paginationToken).toBeUndefined();
 	});
 });

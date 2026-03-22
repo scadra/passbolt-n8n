@@ -1,5 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { locator } from './locator';
+
 import { PermissionType } from '../constants';
 
 export const shareOperations: INodeProperties[] = [
@@ -29,21 +31,13 @@ export const shareFields: INodeProperties[] = [
 	// ----------------------------------
 	//         share: shareResource
 	// ----------------------------------
-	{
-		displayName: 'Resource ID',
+	locator({
+		displayName: 'Password',
 		name: 'resourceId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" resources operation.',
-		description: 'UUID of the resource to share.',
-		displayOptions: {
-			show: {
-				resource: ['share'],
-				operation: ['shareResource'],
-			},
-		},
-	},
+		searchListMethod: 'searchResources',
+		description: 'The password to share',
+		displayOptions: { show: { resource: ['share'], operation: ['shareResource'] } },
+	}),
 	{
 		displayName: 'Share With',
 		name: 'shareWith',

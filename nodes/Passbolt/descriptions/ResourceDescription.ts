@@ -1,5 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { locator } from './locator';
+
 export const resourceOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -129,40 +131,24 @@ export const resourceFields: INodeProperties[] = [
 	// ----------------------------------
 	//         resource: delete
 	// ----------------------------------
-	{
-		displayName: 'Resource ID',
+	locator({
+		displayName: 'Password',
 		name: 'resourceId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" resources operation.',
-		description: 'UUID of the resource to delete.',
-		displayOptions: {
-			show: {
-				resource: ['resource'],
-				operation: ['delete'],
-			},
-		},
-	},
+		searchListMethod: 'searchResources',
+		description: 'The password to delete',
+		displayOptions: { show: { resource: ['resource'], operation: ['delete'] } },
+	}),
 
 	// ----------------------------------
 	//         resource: get
 	// ----------------------------------
-	{
-		displayName: 'Resource ID',
+	locator({
+		displayName: 'Password',
 		name: 'resourceId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" resources operation.',
-		description: 'UUID of the resource to retrieve.',
-		displayOptions: {
-			show: {
-				resource: ['resource'],
-				operation: ['get'],
-			},
-		},
-	},
+		searchListMethod: 'searchResources',
+		description: 'The password to retrieve',
+		displayOptions: { show: { resource: ['resource'], operation: ['get'] } },
+	}),
 
 	// ----------------------------------
 	//         resource: getAll
@@ -245,21 +231,13 @@ export const resourceFields: INodeProperties[] = [
 	// ----------------------------------
 	//         resource: update
 	// ----------------------------------
-	{
-		displayName: 'Resource ID',
+	locator({
+		displayName: 'Password',
 		name: 'resourceId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" resources operation.',
-		description: 'UUID of the resource to update.',
-		displayOptions: {
-			show: {
-				resource: ['resource'],
-				operation: ['update'],
-			},
-		},
-	},
+		searchListMethod: 'searchResources',
+		description: 'The password to update',
+		displayOptions: { show: { resource: ['resource'], operation: ['update'] } },
+	}),
 	{
 		displayName: 'Update Fields',
 		name: 'updateFields',

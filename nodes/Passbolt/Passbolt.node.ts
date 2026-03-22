@@ -35,7 +35,7 @@ import { utilityOperations, utilityFields } from './descriptions/UtilityDescript
 import { Resource } from './constants';
 import { Param } from './handlers/utils';
 import { passboltApiTest } from './CredentialTest';
-import { searchFolders } from './methods/listSearch';
+import { searchFolders, searchResources } from './methods/listSearch';
 import { getFolders } from './methods/loadOptions';
 
 /** Type signature for per-item operation handlers. */
@@ -102,7 +102,7 @@ export class Passbolt implements INodeType {
 
 	methods = {
 		credentialTest: { passboltApiTest },
-		listSearch: { searchFolders },
+		listSearch: { searchFolders, searchResources },
 		loadOptions: { getFolders },
 	};
 
