@@ -39,6 +39,7 @@ export const groupFields: INodeProperties[] = [
 		displayName: 'Group',
 		name: 'groupId',
 		searchListMethod: 'searchGroups',
+		urlPath: 'groups',
 		description: 'The group to retrieve',
 		displayOptions: { show: { resource: ['group'], operation: ['get'] } },
 	}),

@@ -39,6 +39,7 @@ export const userFields: INodeProperties[] = [
 		displayName: 'User',
 		name: 'userId',
 		searchListMethod: 'searchUsers',
+		urlPath: 'users',
 		description: 'The user to retrieve',
 		displayOptions: { show: { resource: ['user'], operation: ['get'] } },
 	}),

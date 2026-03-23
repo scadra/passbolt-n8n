@@ -35,6 +35,7 @@ export const shareFields: INodeProperties[] = [
 		displayName: 'Password',
 		name: 'resourceId',
 		searchListMethod: 'searchResources',
+		urlPath: 'passwords',
 		description: 'The password to share',
 		displayOptions: { show: { resource: ['share'], operation: ['shareResource'] } },
 	}),
@@ -61,6 +62,7 @@ export const shareFields: INodeProperties[] = [
 		displayName: 'User',
 		name: 'shareUserId',
 		searchListMethod: 'searchUsers',
+		urlPath: 'users',
 		description: 'The user to share with',
 		displayOptions: {
 			show: { resource: ['share'], operation: ['shareResource'], shareWith: ['user'] },
@@ -70,6 +72,7 @@ export const shareFields: INodeProperties[] = [
 		displayName: 'Group',
 		name: 'shareGroupId',
 		searchListMethod: 'searchGroups',
+		urlPath: 'groups',
 		description: 'The group to share with',
 		displayOptions: {
 			show: { resource: ['share'], operation: ['shareResource'], shareWith: ['group'] },
