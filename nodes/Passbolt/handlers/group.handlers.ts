@@ -2,10 +2,10 @@ import type { IExecuteFunctions, JsonObject } from 'n8n-workflow';
 
 import { passboltApiRequest } from '../GenericFunctions';
 import { PASSBOLT_API, HttpMethod } from '../constants';
-import { buildFiltersQs, fetchList, Param } from './utils';
+import { buildFiltersQs, fetchList, getId, Param } from './utils';
 
 export async function groupGet(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-	const groupId = this.getNodeParameter(Param.GROUP_ID, i) as string;
+	const groupId = getId.call(this, Param.GROUP_ID, i);
 	return passboltApiRequest.call(this, HttpMethod.GET, PASSBOLT_API.GROUP(groupId));
 }
 

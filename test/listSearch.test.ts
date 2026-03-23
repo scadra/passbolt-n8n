@@ -1,7 +1,12 @@
 import type { ILoadOptionsFunctions } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
-import { searchFolders, searchResources, searchUsers } from '../nodes/Passbolt/methods/listSearch';
+import {
+	searchFolders,
+	searchGroups,
+	searchResources,
+	searchUsers,
+} from '../nodes/Passbolt/methods/listSearch';
 import { getFolders } from '../nodes/Passbolt/methods/loadOptions';
 import { executeContext } from './context';
 import { FakePassbolt } from './fakePassbolt';
@@ -92,5 +97,21 @@ describe('searchUsers', () => {
 			{ name: 'Betty Holberton (betty@passbolt.test)', value: 'u2' },
 		]);
 		expect(passbolt.calls.at(-1)?.qs).toMatchObject({ 'filter[search]': 'passbolt' });
+	});
+});
+
+describe('searchGroups', () => {
+	it('filters the groups itself', async () => {
+		const passbolt = (await FakePassbolt.create()).on('GET', '/groups.json', () => [
+			{ id: 'g1', name: 'Ops' },
+			{ id: 'g2', name: 'Developers' },
+			{ id: 'g3', name: 'DevOps' },
+		]);
+		const result = await searchGroups.call(loadOptionsContext(passbolt), 'ops');
+
+		expect(result.results).toEqual([
+			{ name: 'DevOps', value: 'g3' },
+			{ name: 'Ops', value: 'g1' },
+		]);
 	});
 });

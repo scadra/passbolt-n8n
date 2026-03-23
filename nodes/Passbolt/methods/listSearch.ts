@@ -59,6 +59,28 @@ export async function searchUsers(
 	};
 }
 
+/**
+ * Groups whose name contains the filter. `/groups.json` has no search filter and no
+ * pagination, so all groups are read once and filtered here.
+ */
+export async function searchGroups(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
+	const groups = (await passboltApiRequest.call(
+		this,
+		HttpMethod.GET,
+		PASSBOLT_API.GROUPS,
+	)) as unknown as Named[];
+	const needle = filter?.toLowerCase() ?? '';
+	return {
+		results: groups
+			.map((g) => ({ name: g.name ?? g.id, value: g.id }))
+			.filter((g) => g.name.toLowerCase().includes(needle))
+			.sort(byName),
+	};
+}
+
 const RESOURCE_PAGE = 100;
 const RESOURCE_RESULTS = 50;
 

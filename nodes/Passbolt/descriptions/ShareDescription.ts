@@ -66,22 +66,15 @@ export const shareFields: INodeProperties[] = [
 			show: { resource: ['share'], operation: ['shareResource'], shareWith: ['user'] },
 		},
 	}),
-	{
-		displayName: 'Group ID',
+	locator({
+		displayName: 'Group',
 		name: 'shareGroupId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" groups operation.',
-		description: 'UUID of the group to share with.',
+		searchListMethod: 'searchGroups',
+		description: 'The group to share with',
 		displayOptions: {
-			show: {
-				resource: ['share'],
-				operation: ['shareResource'],
-				shareWith: ['group'],
-			},
+			show: { resource: ['share'], operation: ['shareResource'], shareWith: ['group'] },
 		},
-	},
+	}),
 	{
 		displayName: 'Permission Type',
 		name: 'permissionType',

@@ -203,7 +203,7 @@ export async function shareResource(this: IExecuteFunctions, i: number): Promise
 			i,
 		));
 	} else {
-		const shareGroupId = this.getNodeParameter(Param.SHARE_GROUP_ID, i) as string;
+		const shareGroupId = getId.call(this, Param.SHARE_GROUP_ID, i);
 		({ permissions, secrets } = await buildGroupShare.call(
 			this,
 			shareGroupId,
