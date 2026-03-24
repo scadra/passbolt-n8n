@@ -65,6 +65,19 @@ describe('searchResources', () => {
 		expect(last.paginationToken).toBeUndefined();
 	});
 
+	it('lists encrypted names by ID and stops after ten pages', async () => {
+		const encrypted = Array.from({ length: 1500 }, (_, n) => ({ id: `id-${n}`, metadata: 'pgp' }));
+		const passbolt = (await FakePassbolt.create()).on('GET', '/resources.json', (req) => {
+			const { page, limit } = req.qs as { page: number; limit: number };
+			return encrypted.slice((page - 1) * limit, page * limit);
+		});
+		const result = await searchResources.call(loadOptionsContext(passbolt), 'id-12');
+
+		expect(result.results[0]).toEqual({ name: 'id-12 (encrypted name)', value: 'id-12' });
+		expect(result.paginationToken).toBe('11');
+		expect(passbolt.paths().filter((p) => p === '/resources.json')).toHaveLength(10);
+	});
+
 	it('reads further pages until enough names match', async () => {
 		const passbolt = await withResources();
 		const result = await searchResources.call(loadOptionsContext(passbolt), 'password 2');

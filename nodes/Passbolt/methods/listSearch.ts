@@ -83,11 +83,14 @@ export async function searchGroups(
 
 const RESOURCE_PAGE = 100;
 const RESOURCE_RESULTS = 50;
+/** Pages read per call at most, so a search that matches nothing still answers quickly. */
+const RESOURCE_PAGES_PER_CALL = 10;
 
 /**
- * Passwords whose name contains the filter. Passbolt cannot search resources (names may be
- * encrypted metadata), so pages are read and filtered here until enough match; the
- * pagination token is the next page to read.
+ * Passwords whose name or ID contains the filter. Passbolt cannot search resources (names
+ * may be encrypted metadata), so pages are read and filtered here until enough match; the
+ * pagination token is the next page to read. On Passbolt 5 the name of a resource is
+ * encrypted in its metadata: it is listed by ID until the node can decrypt metadata.
  */
 export async function searchResources(
 	this: ILoadOptionsFunctions,
@@ -97,9 +100,10 @@ export async function searchResources(
 	const needle = filter?.toLowerCase() ?? '';
 	const results: Array<{ name: string; value: string }> = [];
 	let page = Number(paginationToken ?? 1);
+	const lastPage = page + RESOURCE_PAGES_PER_CALL - 1;
 	let more = true;
 
-	while (more && results.length < RESOURCE_RESULTS) {
+	while (more && results.length < RESOURCE_RESULTS && page <= lastPage) {
 		const resources = (await passboltApiRequest.call(
 			this,
 			HttpMethod.GET,
@@ -108,8 +112,10 @@ export async function searchResources(
 			{ page, limit: RESOURCE_PAGE },
 		)) as unknown as Named[];
 		for (const resource of resources) {
-			const name = resource.name ?? resource.id;
-			if (name.toLowerCase().includes(needle)) results.push({ name, value: resource.id });
+			const name = resource.name ?? `${resource.id} (encrypted name)`;
+			if (`${name} ${resource.id}`.toLowerCase().includes(needle)) {
+				results.push({ name, value: resource.id });
+			}
 		}
 		more = resources.length === RESOURCE_PAGE;
 		page++;
