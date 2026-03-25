@@ -35,6 +35,8 @@ import { utilityOperations, utilityFields } from './descriptions/UtilityDescript
 import { Resource } from './constants';
 import { Param } from './handlers/utils';
 import { passboltApiTest } from './CredentialTest';
+import { searchFolders, searchGroups, searchResources, searchUsers } from './methods/listSearch';
+import { getFolders } from './methods/loadOptions';
 
 /** Type signature for per-item operation handlers. */
 type HandlerFn = (this: IExecuteFunctions, i: number) => Promise<JsonObject | JsonObject[]>;
@@ -100,6 +102,8 @@ export class Passbolt implements INodeType {
 
 	methods = {
 		credentialTest: { passboltApiTest },
+		listSearch: { searchFolders, searchGroups, searchResources, searchUsers },
+		loadOptions: { getFolders },
 	};
 
 	/**

@@ -1,5 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { locator } from './locator';
+
 export const resourceOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -101,12 +103,13 @@ export const resourceFields: INodeProperties[] = [
 				description: 'A description or note for the resource.',
 			},
 			{
-				displayName: 'Folder ID',
+				displayName: 'Folder Name or ID',
 				name: 'folder_parent_id',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getFolders' },
 				default: '',
-				description: 'UUID of the parent folder.',
-				hint: 'Use the output of a "Get Many" folders operation.',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 			{
 				displayName: 'URI',
@@ -128,40 +131,26 @@ export const resourceFields: INodeProperties[] = [
 	// ----------------------------------
 	//         resource: delete
 	// ----------------------------------
-	{
-		displayName: 'Resource ID',
+	locator({
+		displayName: 'Password',
 		name: 'resourceId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" resources operation.',
-		description: 'UUID of the resource to delete.',
-		displayOptions: {
-			show: {
-				resource: ['resource'],
-				operation: ['delete'],
-			},
-		},
-	},
+		searchListMethod: 'searchResources',
+		urlPath: 'passwords',
+		description: 'The password to delete',
+		displayOptions: { show: { resource: ['resource'], operation: ['delete'] } },
+	}),
 
 	// ----------------------------------
 	//         resource: get
 	// ----------------------------------
-	{
-		displayName: 'Resource ID',
+	locator({
+		displayName: 'Password',
 		name: 'resourceId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" resources operation.',
-		description: 'UUID of the resource to retrieve.',
-		displayOptions: {
-			show: {
-				resource: ['resource'],
-				operation: ['get'],
-			},
-		},
-	},
+		searchListMethod: 'searchResources',
+		urlPath: 'passwords',
+		description: 'The password to retrieve',
+		displayOptions: { show: { resource: ['resource'], operation: ['get'] } },
+	}),
 
 	// ----------------------------------
 	//         resource: getAll
@@ -209,12 +198,14 @@ export const resourceFields: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Folder ID',
+				displayName: 'Folder Name or ID',
 				name: 'filter[has-parent]',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getFolders' },
 				default: '',
 				description:
-					'Return only resources located in this folder (UUID). Subfolders are not included.',
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+				hint: 'Subfolders are not included.',
 			},
 			{
 				displayName: 'Favorite Only',
@@ -242,21 +233,14 @@ export const resourceFields: INodeProperties[] = [
 	// ----------------------------------
 	//         resource: update
 	// ----------------------------------
-	{
-		displayName: 'Resource ID',
+	locator({
+		displayName: 'Password',
 		name: 'resourceId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" resources operation.',
-		description: 'UUID of the resource to update.',
-		displayOptions: {
-			show: {
-				resource: ['resource'],
-				operation: ['update'],
-			},
-		},
-	},
+		searchListMethod: 'searchResources',
+		urlPath: 'passwords',
+		description: 'The password to update',
+		displayOptions: { show: { resource: ['resource'], operation: ['update'] } },
+	}),
 	{
 		displayName: 'Update Fields',
 		name: 'updateFields',

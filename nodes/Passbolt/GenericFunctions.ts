@@ -1,5 +1,6 @@
 import type {
 	IExecuteFunctions,
+	ILoadOptionsFunctions,
 	IHttpRequestMethods,
 	IHttpRequestOptions,
 	JsonObject,
@@ -20,6 +21,9 @@ import type {
 import { CHALLENGE_VERSION, PASSBOLT_API } from './constants';
 
 const CHALLENGE_EXPIRY_SECONDS = 600;
+
+/** n8n contexts that can call Passbolt: node execution, and option/list search loading. */
+export type PassboltFunctions = IExecuteFunctions | ILoadOptionsFunctions;
 
 /** An n8n HTTP helper: `helpers.httpRequest`, or an adapter for contexts that lack it. */
 export type HttpRequest = (options: IHttpRequestOptions) => Promise<unknown>;
@@ -366,7 +370,7 @@ function readCookie(setCookie: string | string[] | undefined, name: string): str
  * @param ctx - Resolved credentials; the private key is only used for a full login.
  * @returns A valid JWT access token string.
  */
-async function getAccessToken(ef: IExecuteFunctions, ctx: PassboltContext): Promise<string> {
+async function getAccessToken(ef: PassboltFunctions, ctx: PassboltContext): Promise<string> {
 	const { serverUrl, userId, privateKey } = ctx;
 	const cacheKey = `${serverUrl}::${userId}::${privateKey.getFingerprint()}`;
 	const cached = tokenCache.get(cacheKey);
@@ -412,7 +416,7 @@ async function getAccessToken(ef: IExecuteFunctions, ctx: PassboltContext): Prom
  * @throws `NodeApiError` on any HTTP or network failure.
  */
 export async function passboltApiRequest(
-	this: IExecuteFunctions,
+	this: PassboltFunctions,
 	method: IHttpRequestMethods,
 	endpoint: string,
 	body?: object,
@@ -484,7 +488,7 @@ function passboltErrorDetails(
  * @throws `NodeApiError` on any HTTP or network failure.
  */
 export async function passboltApiRequestAllItems(
-	this: IExecuteFunctions,
+	this: PassboltFunctions,
 	method: IHttpRequestMethods,
 	endpoint: string,
 	body?: object,
@@ -589,11 +593,11 @@ export async function encryptSecretForSelf(
 }
 
 /**
- * Contexts already resolved for an execution. n8n uses one `IExecuteFunctions` per node
- * execution, so the private key is decrypted once per run, not once per request, page
+ * Contexts already resolved for an execution. n8n uses one context object per node
+ * execution (or per list search), so the private key is decrypted once per run, not once per request, page
  * or item; the entry goes away with the execution.
  */
-const executionContexts = new WeakMap<IExecuteFunctions, Promise<PassboltContext>>();
+const executionContexts = new WeakMap<PassboltFunctions, Promise<PassboltContext>>();
 
 /**
  * Reads the `passboltApi` credential, decrypts the private key, and returns a
@@ -603,7 +607,7 @@ const executionContexts = new WeakMap<IExecuteFunctions, Promise<PassboltContext
  * @param ef - n8n execution context providing credential access.
  * @returns A fully resolved `PassboltContext`.
  */
-export async function getCredentialsAndPrivateKey(ef: IExecuteFunctions): Promise<PassboltContext> {
+export async function getCredentialsAndPrivateKey(ef: PassboltFunctions): Promise<PassboltContext> {
 	let context = executionContexts.get(ef);
 	if (!context) {
 		context = resolveContext(ef);
@@ -614,7 +618,7 @@ export async function getCredentialsAndPrivateKey(ef: IExecuteFunctions): Promis
 	return context;
 }
 
-async function resolveContext(ef: IExecuteFunctions): Promise<PassboltContext> {
+async function resolveContext(ef: PassboltFunctions): Promise<PassboltContext> {
 	const credentials = await ef.getCredentials<PassboltApiCredentials>('passboltApi');
 	const serverUrl = normalizeServerUrl(credentials.serverUrl);
 	const privateKey = await getDecryptedPrivateKey(credentials.privateKey, credentials.passphrase);

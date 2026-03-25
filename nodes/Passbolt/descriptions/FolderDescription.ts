@@ -1,5 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { locator } from './locator';
+
 export const folderOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -79,12 +81,13 @@ export const folderFields: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Parent Folder ID',
+				displayName: 'Parent Folder Name or ID',
 				name: 'folder_parent_id',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getFolders' },
 				default: '',
-				hint: 'Use the output of a "Get Many" folders operation.',
-				description: 'UUID of the parent folder (leave empty for root).',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 		],
 	},
@@ -92,40 +95,26 @@ export const folderFields: INodeProperties[] = [
 	// ----------------------------------
 	//         folder: delete
 	// ----------------------------------
-	{
-		displayName: 'Folder ID',
+	locator({
+		displayName: 'Folder',
 		name: 'folderId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" folders operation.',
-		description: 'UUID of the folder to delete.',
-		displayOptions: {
-			show: {
-				resource: ['folder'],
-				operation: ['delete'],
-			},
-		},
-	},
+		searchListMethod: 'searchFolders',
+		urlPath: 'folders',
+		description: 'The folder to delete',
+		displayOptions: { show: { resource: ['folder'], operation: ['delete'] } },
+	}),
 
 	// ----------------------------------
 	//         folder: get
 	// ----------------------------------
-	{
-		displayName: 'Folder ID',
+	locator({
+		displayName: 'Folder',
 		name: 'folderId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" folders operation.',
-		description: 'UUID of the folder to retrieve.',
-		displayOptions: {
-			show: {
-				resource: ['folder'],
-				operation: ['get'],
-			},
-		},
-	},
+		searchListMethod: 'searchFolders',
+		urlPath: 'folders',
+		description: 'The folder to retrieve',
+		displayOptions: { show: { resource: ['folder'], operation: ['get'] } },
+	}),
 
 	// ----------------------------------
 	//         folder: getAll
@@ -180,11 +169,13 @@ export const folderFields: INodeProperties[] = [
 				description: 'Filter folders by name (partial match).',
 			},
 			{
-				displayName: 'Has Parent',
+				displayName: 'Parent Folder Name or ID',
 				name: 'filter[has-parent]',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getFolders' },
 				default: '',
-				description: 'Filter by parent folder UUID.',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 		],
 	},
@@ -192,21 +183,14 @@ export const folderFields: INodeProperties[] = [
 	// ----------------------------------
 	//         folder: update
 	// ----------------------------------
-	{
-		displayName: 'Folder ID',
+	locator({
+		displayName: 'Folder',
 		name: 'folderId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" folders operation.',
-		description: 'UUID of the folder to update.',
-		displayOptions: {
-			show: {
-				resource: ['folder'],
-				operation: ['update'],
-			},
-		},
-	},
+		searchListMethod: 'searchFolders',
+		urlPath: 'folders',
+		description: 'The folder to update',
+		displayOptions: { show: { resource: ['folder'], operation: ['update'] } },
+	}),
 	{
 		displayName: 'Update Fields',
 		name: 'updateFields',
@@ -228,11 +212,13 @@ export const folderFields: INodeProperties[] = [
 				description: 'New name for the folder.',
 			},
 			{
-				displayName: 'Parent Folder ID',
+				displayName: 'Parent Folder Name or ID',
 				name: 'folder_parent_id',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getFolders' },
 				default: '',
-				description: 'Move folder to a different parent (UUID).',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 		],
 	},

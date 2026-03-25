@@ -63,9 +63,11 @@ describe('folders', () => {
 		expect(passbolt.paths('PUT')).toEqual(['/move/folder/f1.json']);
 	});
 
-	it('deletes a folder', async () => {
+	it('deletes a folder picked from the list', async () => {
 		const passbolt = await withFolders();
-		const context = executeContext(passbolt, { folderId: 'f1' });
+		const context = executeContext(passbolt, {
+			folderId: { __rl: true, mode: 'list', value: 'f1' },
+		});
 		expect(await folderDelete.call(context, 0)).toEqual({ deleted: true });
 	});
 });

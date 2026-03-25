@@ -90,6 +90,15 @@ gpg --armor --export-secret-keys your@email.com
 ### Share
 - **Share Resource** — Share a password with a user or group (re-encrypts the secret for each recipient)
 
+### Picking passwords, folders, users and groups
+
+Every ID field is a picker: choose **From List** (searchable), paste a link copied from
+the Passbolt web app (**By URL**, e.g. `https://passbolt.example.com/app/passwords/view/<id>`),
+or give the **ID**, possibly from an expression.
+
+> **Passbolt 5:** names of passwords are encrypted in their metadata. Until the node
+> decrypts metadata, the password list shows their IDs (`<id> (encrypted name)`).
+
 ## How It Works
 
 Passbolt uses end-to-end GPG encryption. This node handles the full authentication and encryption flow:

@@ -1,5 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { locator } from './locator';
+
 export const groupOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -33,21 +35,14 @@ export const groupFields: INodeProperties[] = [
 	// ----------------------------------
 	//         group: get
 	// ----------------------------------
-	{
-		displayName: 'Group ID',
+	locator({
+		displayName: 'Group',
 		name: 'groupId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" groups operation.',
-		description: 'UUID of the group to retrieve.',
-		displayOptions: {
-			show: {
-				resource: ['group'],
-				operation: ['get'],
-			},
-		},
-	},
+		searchListMethod: 'searchGroups',
+		urlPath: 'groups',
+		description: 'The group to retrieve',
+		displayOptions: { show: { resource: ['group'], operation: ['get'] } },
+	}),
 
 	// ----------------------------------
 	//         group: getAll

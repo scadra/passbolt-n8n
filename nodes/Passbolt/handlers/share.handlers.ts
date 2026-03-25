@@ -16,7 +16,7 @@ import {
 	HttpMethod,
 	ShareTarget,
 } from '../constants';
-import { Param } from './utils';
+import { getId, Param } from './utils';
 
 /**
  * Builds permission and secret entries to share a resource with a single user.
@@ -169,7 +169,7 @@ async function buildGroupShare(
  */
 export async function shareResource(this: IExecuteFunctions, i: number): Promise<JsonObject> {
 	const ctx = await getCredentialsAndPrivateKey(this);
-	const resourceId = this.getNodeParameter(Param.RESOURCE_ID, i) as string;
+	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
 	const shareWith = this.getNodeParameter(Param.SHARE_WITH, i) as string;
 	const permissionType = this.getNodeParameter(Param.PERMISSION_TYPE, i) as number;
 
@@ -192,7 +192,7 @@ export async function shareResource(this: IExecuteFunctions, i: number): Promise
 	let secrets: Array<Record<string, string>>;
 
 	if (shareWith === ShareTarget.USER) {
-		const shareUserId = this.getNodeParameter(Param.SHARE_USER_ID, i) as string;
+		const shareUserId = getId.call(this, Param.SHARE_USER_ID, i);
 		({ permissions, secrets } = await buildUserShare.call(
 			this,
 			shareUserId,
@@ -203,7 +203,7 @@ export async function shareResource(this: IExecuteFunctions, i: number): Promise
 			i,
 		));
 	} else {
-		const shareGroupId = this.getNodeParameter(Param.SHARE_GROUP_ID, i) as string;
+		const shareGroupId = getId.call(this, Param.SHARE_GROUP_ID, i);
 		({ permissions, secrets } = await buildGroupShare.call(
 			this,
 			shareGroupId,

@@ -2,7 +2,7 @@ import type { IExecuteFunctions, JsonObject } from 'n8n-workflow';
 
 import { passboltApiRequest } from '../GenericFunctions';
 import { DELETE_SUCCESS, PASSBOLT_API, HttpMethod } from '../constants';
-import { buildFiltersQs, fetchList, Param } from './utils';
+import { buildFiltersQs, fetchList, getId, Param } from './utils';
 
 export async function folderCreate(this: IExecuteFunctions, i: number): Promise<JsonObject> {
 	const name = this.getNodeParameter(Param.NAME, i) as string;
@@ -17,13 +17,13 @@ export async function folderCreate(this: IExecuteFunctions, i: number): Promise<
 }
 
 export async function folderDelete(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-	const folderId = this.getNodeParameter(Param.FOLDER_ID, i) as string;
+	const folderId = getId.call(this, Param.FOLDER_ID, i);
 	await passboltApiRequest.call(this, HttpMethod.DELETE, PASSBOLT_API.FOLDER(folderId));
 	return DELETE_SUCCESS;
 }
 
 export async function folderGet(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-	const folderId = this.getNodeParameter(Param.FOLDER_ID, i) as string;
+	const folderId = getId.call(this, Param.FOLDER_ID, i);
 	return passboltApiRequest.call(this, HttpMethod.GET, PASSBOLT_API.FOLDER(folderId));
 }
 
@@ -37,7 +37,7 @@ export async function folderGetAll(this: IExecuteFunctions, i: number): Promise<
  * `PUT /folders/:id.json`: a move goes through `PUT /move/folder/:id.json`.
  */
 export async function folderUpdate(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-	const folderId = this.getNodeParameter(Param.FOLDER_ID, i) as string;
+	const folderId = getId.call(this, Param.FOLDER_ID, i);
 	const updateFields = this.getNodeParameter(Param.UPDATE_FIELDS, i) as {
 		name?: string;
 		folder_parent_id?: string;

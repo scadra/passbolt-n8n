@@ -1,5 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { locator } from './locator';
+
 import { PermissionType } from '../constants';
 
 export const shareOperations: INodeProperties[] = [
@@ -29,21 +31,14 @@ export const shareFields: INodeProperties[] = [
 	// ----------------------------------
 	//         share: shareResource
 	// ----------------------------------
-	{
-		displayName: 'Resource ID',
+	locator({
+		displayName: 'Password',
 		name: 'resourceId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" resources operation.',
-		description: 'UUID of the resource to share.',
-		displayOptions: {
-			show: {
-				resource: ['share'],
-				operation: ['shareResource'],
-			},
-		},
-	},
+		searchListMethod: 'searchResources',
+		urlPath: 'passwords',
+		description: 'The password to share',
+		displayOptions: { show: { resource: ['share'], operation: ['shareResource'] } },
+	}),
 	{
 		displayName: 'Share With',
 		name: 'shareWith',
@@ -63,38 +58,26 @@ export const shareFields: INodeProperties[] = [
 			},
 		},
 	},
-	{
-		displayName: 'User ID',
+	locator({
+		displayName: 'User',
 		name: 'shareUserId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" users operation.',
-		description: 'UUID of the user to share with.',
+		searchListMethod: 'searchUsers',
+		urlPath: 'users',
+		description: 'The user to share with',
 		displayOptions: {
-			show: {
-				resource: ['share'],
-				operation: ['shareResource'],
-				shareWith: ['user'],
-			},
+			show: { resource: ['share'], operation: ['shareResource'], shareWith: ['user'] },
 		},
-	},
-	{
-		displayName: 'Group ID',
+	}),
+	locator({
+		displayName: 'Group',
 		name: 'shareGroupId',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: 'Use the output of a "Get Many" groups operation.',
-		description: 'UUID of the group to share with.',
+		searchListMethod: 'searchGroups',
+		urlPath: 'groups',
+		description: 'The group to share with',
 		displayOptions: {
-			show: {
-				resource: ['share'],
-				operation: ['shareResource'],
-				shareWith: ['group'],
-			},
+			show: { resource: ['share'], operation: ['shareResource'], shareWith: ['group'] },
 		},
-	},
+	}),
 	{
 		displayName: 'Permission Type',
 		name: 'permissionType',
