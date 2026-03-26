@@ -39,6 +39,12 @@ export const folderOperations: INodeProperties[] = [
 				action: 'Get many folders',
 			},
 			{
+				name: 'Move',
+				value: 'move',
+				description: 'Move a folder into another folder or to the root.',
+				action: 'Move a folder',
+			},
+			{
 				name: 'Update',
 				value: 'update',
 				description: 'Update a folder.',
@@ -50,6 +56,27 @@ export const folderOperations: INodeProperties[] = [
 ];
 
 export const folderFields: INodeProperties[] = [
+	/* -------------------------------------------------------------------------- */
+	/*                                 folder:move                                */
+	/* -------------------------------------------------------------------------- */
+	locator({
+		displayName: 'Folder',
+		name: 'folderId',
+		searchListMethod: 'searchFolders',
+		urlPath: 'folders',
+		description: 'The folder to move',
+		displayOptions: { show: { resource: ['folder'], operation: ['move'] } },
+	}),
+	{
+		displayName: 'Destination Folder Name or ID',
+		name: 'destinationFolderId',
+		type: 'options',
+		typeOptions: { loadOptionsMethod: 'getFoldersAndRoot' },
+		default: '',
+		description:
+			'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+		displayOptions: { show: { resource: ['folder'], operation: ['move'] } },
+	},
 	// ----------------------------------
 	//         folder: create
 	// ----------------------------------

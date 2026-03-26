@@ -54,3 +54,13 @@ export async function folderUpdate(this: IExecuteFunctions, i: number): Promise<
 	}
 	return passboltApiRequest.call(this, HttpMethod.GET, PASSBOLT_API.FOLDER(folderId));
 }
+
+/** Moves a folder into another folder, or to the root when no folder is chosen. */
+export async function folderMove(this: IExecuteFunctions, i: number): Promise<JsonObject> {
+	const folderId = getId.call(this, Param.FOLDER_ID, i);
+	const destinationId = this.getNodeParameter(Param.DESTINATION_FOLDER_ID, i, '') as string;
+	await passboltApiRequest.call(this, HttpMethod.PUT, PASSBOLT_API.MOVE_FOLDER(folderId), {
+		folder_parent_id: destinationId || null,
+	});
+	return passboltApiRequest.call(this, HttpMethod.GET, PASSBOLT_API.FOLDER(folderId));
+}

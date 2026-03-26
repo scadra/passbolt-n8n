@@ -20,6 +20,7 @@ import {
 	folderDelete,
 	folderGet,
 	folderGetAll,
+	folderMove,
 	folderUpdate,
 } from './handlers/folder.handlers';
 import { userGet, userGetAll } from './handlers/user.handlers';
@@ -132,6 +133,7 @@ export class Passbolt implements INodeType {
 				delete: folderDelete,
 				get: folderGet,
 				getAll: folderGetAll,
+				move: folderMove,
 				update: folderUpdate,
 			},
 			[Resource.USER]: {
