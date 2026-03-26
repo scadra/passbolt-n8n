@@ -39,6 +39,12 @@ export const resourceOperations: INodeProperties[] = [
 				action: 'Get many resources',
 			},
 			{
+				name: 'Move',
+				value: 'move',
+				description: 'Move a resource to another folder.',
+				action: 'Move a resource',
+			},
+			{
 				name: 'Update',
 				value: 'update',
 				description: 'Update a resource.',
@@ -50,6 +56,27 @@ export const resourceOperations: INodeProperties[] = [
 ];
 
 export const resourceFields: INodeProperties[] = [
+	/* -------------------------------------------------------------------------- */
+	/*                                resource:move                               */
+	/* -------------------------------------------------------------------------- */
+	locator({
+		displayName: 'Password',
+		name: 'resourceId',
+		searchListMethod: 'searchResources',
+		urlPath: 'passwords',
+		description: 'The password to move',
+		displayOptions: { show: { resource: ['resource'], operation: ['move'] } },
+	}),
+	{
+		displayName: 'Destination Folder Name or ID',
+		name: 'destinationFolderId',
+		type: 'options',
+		typeOptions: { loadOptionsMethod: 'getFoldersAndRoot' },
+		default: '',
+		description:
+			'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+		displayOptions: { show: { resource: ['resource'], operation: ['move'] } },
+	},
 	// ----------------------------------
 	//         resource: create
 	// ----------------------------------

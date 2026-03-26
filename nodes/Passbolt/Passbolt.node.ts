@@ -12,6 +12,7 @@ import {
 	resourceDelete,
 	resourceGet,
 	resourceGetAll,
+	resourceMove,
 	resourceUpdate,
 } from './handlers/resource.handlers';
 import {
@@ -36,7 +37,7 @@ import { Resource } from './constants';
 import { Param } from './handlers/utils';
 import { passboltApiTest } from './CredentialTest';
 import { searchFolders, searchGroups, searchResources, searchUsers } from './methods/listSearch';
-import { getFolders } from './methods/loadOptions';
+import { getFolders, getFoldersAndRoot } from './methods/loadOptions';
 
 /** Type signature for per-item operation handlers. */
 type HandlerFn = (this: IExecuteFunctions, i: number) => Promise<JsonObject | JsonObject[]>;
@@ -103,7 +104,7 @@ export class Passbolt implements INodeType {
 	methods = {
 		credentialTest: { passboltApiTest },
 		listSearch: { searchFolders, searchGroups, searchResources, searchUsers },
-		loadOptions: { getFolders },
+		loadOptions: { getFolders, getFoldersAndRoot },
 	};
 
 	/**
@@ -123,6 +124,7 @@ export class Passbolt implements INodeType {
 				delete: resourceDelete,
 				get: resourceGet,
 				getAll: resourceGetAll,
+				move: resourceMove,
 				update: resourceUpdate,
 			},
 			[Resource.FOLDER]: {

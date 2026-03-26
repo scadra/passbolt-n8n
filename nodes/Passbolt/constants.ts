@@ -32,6 +32,7 @@ export const PASSBOLT_API = {
 	GROUP: (id: string) => `/groups/${id}.json`,
 	SHARE_RESOURCE: (id: string) => `/share/resource/${id}.json`,
 	MOVE_FOLDER: (id: string) => `/move/folder/${id}.json`,
+	MOVE_RESOURCE: (id: string) => `/move/resource/${id}.json`,
 } as const;
 
 /**

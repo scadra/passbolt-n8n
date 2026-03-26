@@ -289,3 +289,13 @@ export async function resourceUpdate(this: IExecuteFunctions, i: number): Promis
 		ctx,
 	);
 }
+
+/** Moves a resource into a folder, or to the root when no folder is chosen. */
+export async function resourceMove(this: IExecuteFunctions, i: number): Promise<JsonObject> {
+	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
+	const folderId = this.getNodeParameter(Param.DESTINATION_FOLDER_ID, i, '') as string;
+	await passboltApiRequest.call(this, HttpMethod.PUT, PASSBOLT_API.MOVE_RESOURCE(resourceId), {
+		folder_parent_id: folderId || null,
+	});
+	return passboltApiRequest.call(this, HttpMethod.GET, PASSBOLT_API.RESOURCE(resourceId));
+}

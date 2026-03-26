@@ -22,6 +22,7 @@ export enum Param {
 	PASSWORD = 'password',
 	// folder
 	FOLDER_ID = 'folderId',
+	DESTINATION_FOLDER_ID = 'destinationFolderId',
 	// user
 	USER_ID = 'userId',
 	// group
