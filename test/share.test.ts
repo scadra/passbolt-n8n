@@ -6,7 +6,10 @@ import { decryptWith, encryptFor, FakePassbolt, generateKey } from './fakePassbo
 
 const R1 = 'r1';
 
+let permissions: object[] = [];
+
 async function withSharedResource() {
+	permissions = [{ id: 'p-owner', aro: 'User', aro_foreign_key: 'ada', type: 15 }];
 	const passbolt = await FakePassbolt.create();
 	const betty = await generateKey('betty');
 	const carol = await generateKey('carol');
@@ -26,6 +29,7 @@ async function withSharedResource() {
 			id: 'g1',
 			groups_users: [{ user_id: 'carol' }, { user_id: 'nokey' }],
 		}))
+		.on('GET', `/permissions/resource/${R1}.json`, () => permissions)
 		.on('PUT', `/share/resource/${R1}.json`, () => null);
 	return { passbolt, betty, carol };
 }
@@ -86,6 +90,47 @@ describe('share a password', () => {
 		expect(body.secrets.map((s) => s.user_id)).toEqual(['carol']);
 		expect(await decryptWith(body.secrets[0]!.data, carol)).toBe('{"password":"p"}');
 		expect(context.logger.warn).toHaveBeenCalledWith(expect.stringContaining('nokey'));
+	});
+
+	it('changes the permission of a user who already has access', async () => {
+		const { passbolt } = await withSharedResource();
+		permissions.push({ id: 'p-betty', aro: 'User', aro_foreign_key: 'betty', type: 1 });
+		const context = executeContext(passbolt, {
+			resourceId: R1,
+			shareWith: 'user',
+			shareUserId: 'betty',
+			permissionType: 7,
+		});
+		const result = await shareResource.call(context, 0);
+
+		expect(shareBody(passbolt)).toEqual({
+			permissions: [
+				{
+					id: 'p-betty',
+					aro: 'User',
+					aro_foreign_key: 'betty',
+					aco: 'Resource',
+					aco_foreign_key: R1,
+					type: 7,
+				},
+			],
+			secrets: [],
+		});
+		expect(result).toMatchObject({ type: 7, secrets_added: 0 });
+	});
+
+	it('does nothing when the permission is already the one asked', async () => {
+		const { passbolt } = await withSharedResource();
+		permissions.push({ id: 'p-g1', aro: 'Group', aro_foreign_key: 'g1', type: 1 });
+		const context = executeContext(passbolt, {
+			resourceId: R1,
+			shareWith: 'group',
+			shareGroupId: 'g1',
+			permissionType: 1,
+		});
+		await shareResource.call(context, 0);
+
+		expect(passbolt.paths('PUT')).toEqual([]);
 	});
 
 	it('refuses a user without a key', async () => {
