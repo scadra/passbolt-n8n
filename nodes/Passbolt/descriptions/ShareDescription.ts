@@ -17,6 +17,12 @@ export const shareOperations: INodeProperties[] = [
 		},
 		options: [
 			{
+				name: 'Get Permissions',
+				value: 'getPermissions',
+				description: 'List who has access to a resource, and how.',
+				action: 'Get the permissions of a resource',
+			},
+			{
 				name: 'Share',
 				value: 'shareResource',
 				description: 'Share a resource with a user or group.',
@@ -37,7 +43,9 @@ export const shareFields: INodeProperties[] = [
 		searchListMethod: 'searchResources',
 		urlPath: 'passwords',
 		description: 'The password to share',
-		displayOptions: { show: { resource: ['share'], operation: ['shareResource'] } },
+		displayOptions: {
+			show: { resource: ['share'], operation: ['getPermissions', 'shareResource'] },
+		},
 	}),
 	{
 		displayName: 'Share With',

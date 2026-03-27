@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { shareResource } from '../nodes/Passbolt/handlers/share.handlers';
+import { getPermissions, shareResource } from '../nodes/Passbolt/handlers/share.handlers';
 import { executeContext } from './context';
 import { decryptWith, encryptFor, FakePassbolt, generateKey } from './fakePassbolt';
 
@@ -97,5 +97,59 @@ describe('share a password', () => {
 			permissionType: 1,
 		});
 		await expect(shareResource.call(context, 0)).rejects.toThrow('no GPG public key');
+	});
+});
+
+describe('get the permissions of a password', () => {
+	it('lists users and groups with the name of their permission', async () => {
+		const passbolt = (await FakePassbolt.create()).on(
+			'GET',
+			`/permissions/resource/${R1}.json`,
+			() => [
+				{
+					id: 'p1',
+					aro: 'User',
+					aro_foreign_key: 'ada',
+					type: 15,
+					user: {
+						username: 'ada@passbolt.test',
+						profile: { first_name: 'Ada', last_name: 'Lovelace' },
+					},
+					group: null,
+				},
+				{
+					id: 'p2',
+					aro: 'Group',
+					aro_foreign_key: 'g1',
+					type: 1,
+					user: null,
+					group: { name: 'Ops' },
+				},
+			],
+		);
+		const permissions = await getPermissions.call(executeContext(passbolt, { resourceId: R1 }), 0);
+
+		expect(permissions).toEqual([
+			{
+				id: 'p1',
+				resource_id: R1,
+				aro: 'User',
+				aro_foreign_key: 'ada',
+				name: 'Ada Lovelace',
+				username: 'ada@passbolt.test',
+				type: 15,
+				permission: 'owner',
+			},
+			{
+				id: 'p2',
+				resource_id: R1,
+				aro: 'Group',
+				aro_foreign_key: 'g1',
+				name: 'Ops',
+				username: null,
+				type: 1,
+				permission: 'read',
+			},
+		]);
 	});
 });

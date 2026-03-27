@@ -14,6 +14,7 @@ import {
 	PassboltAro,
 	PassboltAco,
 	HttpMethod,
+	PermissionType,
 	ShareTarget,
 } from '../constants';
 import { getId, Param } from './utils';
@@ -232,4 +233,47 @@ export async function shareResource(this: IExecuteFunctions, i: number): Promise
 		type: permissionType,
 		secrets_added: secrets.length,
 	};
+}
+
+/** Names of the permission types, as the Passbolt web app shows them. */
+const PERMISSION_NAMES: Record<number, string> = {
+	[PermissionType.READ]: 'read',
+	[PermissionType.UPDATE]: 'update',
+	[PermissionType.OWNER]: 'owner',
+};
+
+interface PassboltPermission {
+	id: string;
+	aro: string;
+	aro_foreign_key: string;
+	type: number;
+	user?: { username: string; profile?: { first_name?: string; last_name?: string } } | null;
+	group?: { name: string } | null;
+}
+
+/** Lists who has access to a resource (one item per user or group), and how. */
+export async function getPermissions(this: IExecuteFunctions, i: number): Promise<JsonObject[]> {
+	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
+	const permissions = (await passboltApiRequest.call(
+		this,
+		HttpMethod.GET,
+		PASSBOLT_API.RESOURCE_PERMISSIONS(resourceId),
+		undefined,
+		{ 'contain[user]': 1, 'contain[user.profile]': 1, 'contain[group]': 1 },
+	)) as unknown as PassboltPermission[];
+
+	return permissions.map((permission) => {
+		const profile = permission.user?.profile;
+		const fullName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ');
+		return {
+			id: permission.id,
+			resource_id: resourceId,
+			aro: permission.aro,
+			aro_foreign_key: permission.aro_foreign_key,
+			name: permission.group?.name ?? (fullName || permission.user?.username || null),
+			username: permission.user?.username ?? null,
+			type: permission.type,
+			permission: PERMISSION_NAMES[permission.type] ?? String(permission.type),
+		};
+	});
 }
