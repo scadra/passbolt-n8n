@@ -25,7 +25,7 @@ import {
 } from './handlers/folder.handlers';
 import { userGet, userGetAll } from './handlers/user.handlers';
 import { groupGet, groupGetAll } from './handlers/group.handlers';
-import { getPermissions, shareResource } from './handlers/share.handlers';
+import { getPermissions, shareResource, unshareResource } from './handlers/share.handlers';
 import { decrypt } from './handlers/utility.handlers';
 
 import { resourceOperations, resourceFields } from './descriptions/ResourceDescription';
@@ -147,6 +147,7 @@ export class Passbolt implements INodeType {
 			[Resource.SHARE]: {
 				getPermissions,
 				shareResource,
+				unshareResource,
 			},
 			[Resource.UTILITY]: {
 				decrypt,

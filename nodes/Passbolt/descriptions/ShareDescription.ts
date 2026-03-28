@@ -28,6 +28,12 @@ export const shareOperations: INodeProperties[] = [
 				description: 'Share a resource with a user or group.',
 				action: 'Share a resource',
 			},
+			{
+				name: 'Unshare',
+				value: 'unshareResource',
+				description: 'Remove the access of a user or group to a resource.',
+				action: 'Unshare a resource',
+			},
 		],
 		default: 'shareResource',
 	},
@@ -42,9 +48,12 @@ export const shareFields: INodeProperties[] = [
 		name: 'resourceId',
 		searchListMethod: 'searchResources',
 		urlPath: 'passwords',
-		description: 'The password to share',
+		description: 'The password to share, or to read or remove the access of',
 		displayOptions: {
-			show: { resource: ['share'], operation: ['getPermissions', 'shareResource'] },
+			show: {
+				resource: ['share'],
+				operation: ['getPermissions', 'shareResource', 'unshareResource'],
+			},
 		},
 	}),
 	{
@@ -62,7 +71,7 @@ export const shareFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['share'],
-				operation: ['shareResource'],
+				operation: ['shareResource', 'unshareResource'],
 			},
 		},
 	},
@@ -73,7 +82,11 @@ export const shareFields: INodeProperties[] = [
 		urlPath: 'users',
 		description: 'The user to share with',
 		displayOptions: {
-			show: { resource: ['share'], operation: ['shareResource'], shareWith: ['user'] },
+			show: {
+				resource: ['share'],
+				operation: ['shareResource', 'unshareResource'],
+				shareWith: ['user'],
+			},
 		},
 	}),
 	locator({
@@ -83,7 +96,11 @@ export const shareFields: INodeProperties[] = [
 		urlPath: 'groups',
 		description: 'The group to share with',
 		displayOptions: {
-			show: { resource: ['share'], operation: ['shareResource'], shareWith: ['group'] },
+			show: {
+				resource: ['share'],
+				operation: ['shareResource', 'unshareResource'],
+				shareWith: ['group'],
+			},
 		},
 	}),
 	{

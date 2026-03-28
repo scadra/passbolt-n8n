@@ -307,3 +307,42 @@ export async function getPermissions(this: IExecuteFunctions, i: number): Promis
 		};
 	});
 }
+
+/**
+ * Removes the access of a user or group to a resource. Passbolt refuses to remove the
+ * last owner. Returns `unshared: false` when they had no direct access.
+ */
+export async function unshareResource(this: IExecuteFunctions, i: number): Promise<JsonObject> {
+	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
+	const shareWith = this.getNodeParameter(Param.SHARE_WITH, i) as string;
+	const aro = shareWith === ShareTarget.USER ? PassboltAro.USER : PassboltAro.GROUP;
+	const aroId = getId.call(
+		this,
+		shareWith === ShareTarget.USER ? Param.SHARE_USER_ID : Param.SHARE_GROUP_ID,
+		i,
+	);
+
+	const current = (await passboltApiRequest.call(
+		this,
+		HttpMethod.GET,
+		PASSBOLT_API.RESOURCE_PERMISSIONS(resourceId),
+	)) as unknown as PassboltPermission[];
+	const existing = current.find((p) => p.aro === aro && p.aro_foreign_key === aroId);
+	if (existing) {
+		await passboltApiRequest.call(this, HttpMethod.PUT, PASSBOLT_API.SHARE_RESOURCE(resourceId), {
+			permissions: [
+				{
+					id: existing.id,
+					aro,
+					aro_foreign_key: aroId,
+					aco: PassboltAco.RESOURCE,
+					aco_foreign_key: resourceId,
+					type: existing.type,
+					delete: true,
+				},
+			],
+			secrets: [],
+		});
+	}
+	return { unshared: Boolean(existing), resource_id: resourceId, aro, aro_foreign_key: aroId };
+}

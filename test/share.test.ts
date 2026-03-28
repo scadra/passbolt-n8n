@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { getPermissions, shareResource } from '../nodes/Passbolt/handlers/share.handlers';
+import {
+	getPermissions,
+	shareResource,
+	unshareResource,
+} from '../nodes/Passbolt/handlers/share.handlers';
 import { executeContext } from './context';
 import { decryptWith, encryptFor, FakePassbolt, generateKey } from './fakePassbolt';
 
@@ -196,5 +200,34 @@ describe('get the permissions of a password', () => {
 				permission: 'read',
 			},
 		]);
+	});
+});
+
+describe('unshare a password', () => {
+	it('deletes the permission of the user', async () => {
+		const { passbolt } = await withSharedResource();
+		permissions.push({ id: 'p-betty', aro: 'User', aro_foreign_key: 'betty', type: 7 });
+		const context = executeContext(passbolt, {
+			resourceId: R1,
+			shareWith: 'user',
+			shareUserId: 'betty',
+		});
+
+		expect(await unshareResource.call(context, 0)).toMatchObject({ unshared: true });
+		expect(shareBody(passbolt).permissions).toEqual([
+			expect.objectContaining({ id: 'p-betty', delete: true }),
+		]);
+	});
+
+	it('does nothing for a group without direct access', async () => {
+		const { passbolt } = await withSharedResource();
+		const context = executeContext(passbolt, {
+			resourceId: R1,
+			shareWith: 'group',
+			shareGroupId: 'g1',
+		});
+
+		expect(await unshareResource.call(context, 0)).toMatchObject({ unshared: false });
+		expect(passbolt.paths('PUT')).toEqual([]);
 	});
 });
