@@ -159,30 +159,37 @@ async function buildGroupShare(
 	};
 }
 
+/** Who to share with: a user or a group, as Passbolt names them in permissions. */
+export interface ShareTargetAro {
+	aro: PassboltAro;
+	aroId: string;
+}
+
+/** Reads the Share With / User / Group parameters of item `i`. */
+export function getShareTarget(this: IExecuteFunctions, i: number): ShareTargetAro {
+	const shareWith = this.getNodeParameter(Param.SHARE_WITH, i) as string;
+	return shareWith === ShareTarget.USER
+		? { aro: PassboltAro.USER, aroId: getId.call(this, Param.SHARE_USER_ID, i) }
+		: { aro: PassboltAro.GROUP, aroId: getId.call(this, Param.SHARE_GROUP_ID, i) };
+}
+
 /**
- * Shares a Passbolt resource with a user or group.
- *
- * Decrypts the resource secret, then re-encrypts it with each recipient's
+ * Gives a user or group a permission on one resource and returns how many secrets
+ * were added. Decrypts the resource secret, then re-encrypts it with each recipient's
  * public key before calling `PUT /share/resource/:id.json`. A user or group who
- * already has access gets their permission type changed instead.
+ * already has access keeps their secret: only the permission type changes.
  *
  * @throws `NodeOperationError` if the resource has no secret, or if a target
  *         user has no registered GPG key.
  */
-export async function shareResource(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-	const ctx = await getCredentialsAndPrivateKey(this);
-	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
-	const shareWith = this.getNodeParameter(Param.SHARE_WITH, i) as string;
-	const permissionType = this.getNodeParameter(Param.PERMISSION_TYPE, i) as number;
-	const aro = shareWith === ShareTarget.USER ? PassboltAro.USER : PassboltAro.GROUP;
-	const aroId = getId.call(
-		this,
-		shareWith === ShareTarget.USER ? Param.SHARE_USER_ID : Param.SHARE_GROUP_ID,
-		i,
-	);
-	const result = { shared: true, resource_id: resourceId, aro, aro_foreign_key: aroId };
-
-	// Who already has access keeps their secret: only the permission type changes.
+export async function shareOneResource(
+	this: IExecuteFunctions,
+	resourceId: string,
+	{ aro, aroId }: ShareTargetAro,
+	permissionType: number,
+	ctx: PassboltContext,
+	itemIndex: number,
+): Promise<number> {
 	const current = (await passboltApiRequest.call(
 		this,
 		HttpMethod.GET,
@@ -211,7 +218,7 @@ export async function shareResource(this: IExecuteFunctions, i: number): Promise
 				ctx,
 			);
 		}
-		return { ...result, type: permissionType, secrets_added: 0 };
+		return 0;
 	}
 
 	const resource = (await passboltApiRequest.call(
@@ -225,33 +232,22 @@ export async function shareResource(this: IExecuteFunctions, i: number): Promise
 
 	const firstSecret = resource.secrets?.[0];
 	if (!firstSecret) {
-		throw new NodeOperationError(this.getNode(), 'Resource has no secret data', { itemIndex: i });
+		throw new NodeOperationError(this.getNode(), 'Resource has no secret data', { itemIndex });
 	}
 	const decryptedSecret = await decryptSecretWithCtx(firstSecret.data, ctx);
 
-	let permissions: Array<Record<string, unknown>>;
-	let secrets: Array<Record<string, string>>;
-
-	if (shareWith === ShareTarget.USER) {
-		({ permissions, secrets } = await buildUserShare.call(
-			this,
-			aroId,
-			permissionType,
-			resourceId,
-			decryptedSecret,
-			ctx,
-			i,
-		));
-	} else {
-		({ permissions, secrets } = await buildGroupShare.call(
-			this,
-			aroId,
-			permissionType,
-			resourceId,
-			decryptedSecret,
-			ctx,
-		));
-	}
+	const { permissions, secrets } =
+		aro === PassboltAro.USER
+			? await buildUserShare.call(
+					this,
+					aroId,
+					permissionType,
+					resourceId,
+					decryptedSecret,
+					ctx,
+					itemIndex,
+				)
+			: await buildGroupShare.call(this, aroId, permissionType, resourceId, decryptedSecret, ctx);
 
 	await passboltApiRequest.call(
 		this,
@@ -261,8 +257,33 @@ export async function shareResource(this: IExecuteFunctions, i: number): Promise
 		undefined,
 		ctx,
 	);
+	return secrets.length;
+}
+
+/** Shares a Passbolt resource with a user or group (see {@link shareOneResource}). */
+export async function shareResource(this: IExecuteFunctions, i: number): Promise<JsonObject> {
+	const ctx = await getCredentialsAndPrivateKey(this);
+	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
+	const permissionType = this.getNodeParameter(Param.PERMISSION_TYPE, i) as number;
+	const target = getShareTarget.call(this, i);
+
+	const secretsAdded = await shareOneResource.call(
+		this,
+		resourceId,
+		target,
+		permissionType,
+		ctx,
+		i,
+	);
 	// Passbolt answers a share with an empty body: describe what was done instead.
-	return { ...result, type: permissionType, secrets_added: secrets.length };
+	return {
+		shared: true,
+		resource_id: resourceId,
+		aro: target.aro,
+		aro_foreign_key: target.aroId,
+		type: permissionType,
+		secrets_added: secretsAdded,
+	};
 }
 
 /** Names of the permission types, as the Passbolt web app shows them. */
@@ -314,13 +335,7 @@ export async function getPermissions(this: IExecuteFunctions, i: number): Promis
  */
 export async function unshareResource(this: IExecuteFunctions, i: number): Promise<JsonObject> {
 	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
-	const shareWith = this.getNodeParameter(Param.SHARE_WITH, i) as string;
-	const aro = shareWith === ShareTarget.USER ? PassboltAro.USER : PassboltAro.GROUP;
-	const aroId = getId.call(
-		this,
-		shareWith === ShareTarget.USER ? Param.SHARE_USER_ID : Param.SHARE_GROUP_ID,
-		i,
-	);
+	const { aro, aroId } = getShareTarget.call(this, i);
 
 	const current = (await passboltApiRequest.call(
 		this,
