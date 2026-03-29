@@ -17,19 +17,25 @@ export const shareOperations: INodeProperties[] = [
 		},
 		options: [
 			{
-				name: 'Get Permissions',
+				name: 'Get Password Permissions',
 				value: 'getPermissions',
 				description: 'List who has access to a resource, and how.',
 				action: 'Get the permissions of a resource',
 			},
 			{
-				name: 'Share',
+				name: 'Share Folder',
+				value: 'shareFolder',
+				description: 'Share a folder with a user or group.',
+				action: 'Share a folder',
+			},
+			{
+				name: 'Share Password',
 				value: 'shareResource',
 				description: 'Share a resource with a user or group.',
 				action: 'Share a resource',
 			},
 			{
-				name: 'Unshare',
+				name: 'Unshare Password',
 				value: 'unshareResource',
 				description: 'Remove the access of a user or group to a resource.',
 				action: 'Unshare a resource',
@@ -40,6 +46,17 @@ export const shareOperations: INodeProperties[] = [
 ];
 
 export const shareFields: INodeProperties[] = [
+	// ----------------------------------
+	//         share: shareFolder
+	// ----------------------------------
+	locator({
+		displayName: 'Folder',
+		name: 'folderId',
+		searchListMethod: 'searchFolders',
+		urlPath: 'folders',
+		description: 'The folder to share',
+		displayOptions: { show: { resource: ['share'], operation: ['shareFolder'] } },
+	}),
 	// ----------------------------------
 	//         share: shareResource
 	// ----------------------------------
@@ -71,7 +88,7 @@ export const shareFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['share'],
-				operation: ['shareResource', 'unshareResource'],
+				operation: ['shareFolder', 'shareResource', 'unshareResource'],
 			},
 		},
 	},
@@ -84,7 +101,7 @@ export const shareFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['share'],
-				operation: ['shareResource', 'unshareResource'],
+				operation: ['shareFolder', 'shareResource', 'unshareResource'],
 				shareWith: ['user'],
 			},
 		},
@@ -98,7 +115,7 @@ export const shareFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['share'],
-				operation: ['shareResource', 'unshareResource'],
+				operation: ['shareFolder', 'shareResource', 'unshareResource'],
 				shareWith: ['group'],
 			},
 		},
@@ -123,7 +140,7 @@ export const shareFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['share'],
-				operation: ['shareResource'],
+				operation: ['shareFolder', 'shareResource'],
 			},
 		},
 	},

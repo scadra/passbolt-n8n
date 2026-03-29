@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	getPermissions,
+	shareFolder,
 	shareResource,
 	unshareResource,
 } from '../nodes/Passbolt/handlers/share.handlers';
@@ -229,5 +230,61 @@ describe('unshare a password', () => {
 
 		expect(await unshareResource.call(context, 0)).toMatchObject({ unshared: false });
 		expect(passbolt.paths('PUT')).toEqual([]);
+	});
+});
+
+describe('share a folder', () => {
+	async function withFolder(permissions: object[]) {
+		return (await FakePassbolt.create())
+			.on('GET', '/folders/f1.json', () => ({ id: 'f1', permissions }))
+			.on('PUT', '/share/folder/f1.json', () => null);
+	}
+
+	it('adds a permission', async () => {
+		const passbolt = await withFolder([]);
+		const context = executeContext(passbolt, {
+			folderId: 'f1',
+			shareWith: 'group',
+			shareGroupId: 'g1',
+			permissionType: 7,
+		});
+		expect(await shareFolder.call(context, 0)).toMatchObject({ shared: true, folder_id: 'f1' });
+		expect(passbolt.calls.at(-1)?.body).toEqual({
+			permissions: [
+				{
+					is_new: true,
+					aro: 'Group',
+					aro_foreign_key: 'g1',
+					aco: 'Folder',
+					aco_foreign_key: 'f1',
+					type: 7,
+				},
+			],
+		});
+	});
+
+	it('changes the permission someone already has', async () => {
+		const passbolt = await withFolder([
+			{ id: 'p1', aro: 'User', aro_foreign_key: 'betty', type: 1 },
+		]);
+		const context = executeContext(passbolt, {
+			folderId: 'f1',
+			shareWith: 'user',
+			shareUserId: 'betty',
+			permissionType: 15,
+		});
+		await shareFolder.call(context, 0);
+		expect(passbolt.calls.at(-1)?.body).toEqual({
+			permissions: [
+				{
+					id: 'p1',
+					aro: 'User',
+					aro_foreign_key: 'betty',
+					aco: 'Folder',
+					aco_foreign_key: 'f1',
+					type: 15,
+				},
+			],
+		});
 	});
 });

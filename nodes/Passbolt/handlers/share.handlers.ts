@@ -361,3 +361,60 @@ export async function unshareResource(this: IExecuteFunctions, i: number): Promi
 	}
 	return { unshared: Boolean(existing), resource_id: resourceId, aro, aro_foreign_key: aroId };
 }
+
+/**
+ * Gives a user or group a permission on a folder (or changes the one they have).
+ * Passbolt does not share what is inside: that is up to the caller.
+ */
+async function shareOneFolder(
+	this: IExecuteFunctions,
+	folderId: string,
+	{ aro, aroId }: ShareTargetAro,
+	permissionType: number,
+	ctx: PassboltContext,
+): Promise<void> {
+	const folder = (await passboltApiRequest.call(
+		this,
+		HttpMethod.GET,
+		PASSBOLT_API.FOLDER(folderId),
+		undefined,
+		{ 'contain[permissions]': 1 },
+		ctx,
+	)) as { permissions?: PassboltPermission[] };
+	const existing = folder.permissions?.find((p) => p.aro === aro && p.aro_foreign_key === aroId);
+	if (existing?.type === permissionType) return;
+
+	const permission = {
+		aro,
+		aro_foreign_key: aroId,
+		aco: PassboltAco.FOLDER,
+		aco_foreign_key: folderId,
+		type: permissionType,
+		...(existing ? { id: existing.id } : { is_new: true }),
+	};
+	await passboltApiRequest.call(
+		this,
+		HttpMethod.PUT,
+		PASSBOLT_API.SHARE_FOLDER(folderId),
+		{ permissions: [permission] },
+		undefined,
+		ctx,
+	);
+}
+
+/** Shares a folder with a user or group. */
+export async function shareFolder(this: IExecuteFunctions, i: number): Promise<JsonObject> {
+	const ctx = await getCredentialsAndPrivateKey(this);
+	const folderId = getId.call(this, Param.FOLDER_ID, i);
+	const permissionType = this.getNodeParameter(Param.PERMISSION_TYPE, i) as number;
+	const target = getShareTarget.call(this, i);
+
+	await shareOneFolder.call(this, folderId, target, permissionType, ctx);
+	return {
+		shared: true,
+		folder_id: folderId,
+		aro: target.aro,
+		aro_foreign_key: target.aroId,
+		type: permissionType,
+	};
+}
