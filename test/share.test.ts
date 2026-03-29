@@ -247,6 +247,7 @@ describe('share a folder', () => {
 			shareWith: 'group',
 			shareGroupId: 'g1',
 			permissionType: 7,
+			includeContent: false,
 		});
 		expect(await shareFolder.call(context, 0)).toMatchObject({ shared: true, folder_id: 'f1' });
 		expect(passbolt.calls.at(-1)?.body).toEqual({
@@ -272,6 +273,7 @@ describe('share a folder', () => {
 			shareWith: 'user',
 			shareUserId: 'betty',
 			permissionType: 15,
+			includeContent: false,
 		});
 		await shareFolder.call(context, 0);
 		expect(passbolt.calls.at(-1)?.body).toEqual({
@@ -286,5 +288,50 @@ describe('share a folder', () => {
 				},
 			],
 		});
+	});
+});
+
+describe('share a folder with its content', () => {
+	it('shares owned passwords and folders at any depth, and skips the others', async () => {
+		const { passbolt } = await withSharedResource();
+		const owner = { type: 15 };
+		const byParent: Record<string, { resources: object[]; folders: object[] }> = {
+			f1: {
+				resources: [
+					{ id: R1, permission: owner },
+					{ id: 'not-mine', permission: { type: 7 } },
+				],
+				folders: [{ id: 'f2', permission: owner }],
+			},
+			f2: { resources: [], folders: [] },
+		};
+		const list = (kind: 'resources' | 'folders') => (req: { qs?: object }) =>
+			byParent[(req.qs as Record<string, string>)['filter[has-parent]']!]![kind];
+		passbolt
+			.on('GET', '/resources.json', list('resources'))
+			.on('GET', '/folders.json', list('folders'))
+			.on('GET', '/folders/f1.json', () => ({ id: 'f1', permissions: [] }))
+			.on('GET', '/folders/f2.json', () => ({ id: 'f2', permissions: [] }))
+			.on('PUT', '/share/folder/f1.json', () => null)
+			.on('PUT', '/share/folder/f2.json', () => null);
+		const context = executeContext(passbolt, {
+			folderId: 'f1',
+			shareWith: 'user',
+			shareUserId: 'betty',
+			permissionType: 1,
+			includeContent: true,
+		});
+
+		expect(await shareFolder.call(context, 0)).toMatchObject({
+			folders_shared: 2,
+			resources_shared: 1,
+			secrets_added: 1,
+			skipped: 1,
+		});
+		expect(passbolt.paths('PUT')).toEqual([
+			'/share/folder/f1.json',
+			`/share/resource/${R1}.json`,
+			'/share/folder/f2.json',
+		]);
 	});
 });

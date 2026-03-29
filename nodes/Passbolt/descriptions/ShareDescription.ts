@@ -57,6 +57,15 @@ export const shareFields: INodeProperties[] = [
 		description: 'The folder to share',
 		displayOptions: { show: { resource: ['share'], operation: ['shareFolder'] } },
 	}),
+	{
+		displayName: 'Include Content',
+		name: 'includeContent',
+		type: 'boolean',
+		default: true,
+		description:
+			'Whether to also share the passwords and folders inside, at any depth, that you own',
+		displayOptions: { show: { resource: ['share'], operation: ['shareFolder'] } },
+	},
 	// ----------------------------------
 	//         share: shareResource
 	// ----------------------------------

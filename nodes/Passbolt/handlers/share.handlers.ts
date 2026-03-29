@@ -3,6 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import {
 	passboltApiRequest,
+	passboltApiRequestAllItems,
 	getCredentialsAndPrivateKey,
 	decryptSecretWithCtx,
 	encryptSecretForUserWithCtx,
@@ -402,19 +403,97 @@ async function shareOneFolder(
 	);
 }
 
-/** Shares a folder with a user or group. */
+interface ShareCounts {
+	folders_shared: number;
+	resources_shared: number;
+	secrets_added: number;
+	skipped: number;
+}
+
+/**
+ * Shares the passwords and folders inside a folder, at any depth. Items the user does
+ * not own cannot be shared by them: they are skipped and counted.
+ */
+async function shareFolderContent(
+	this: IExecuteFunctions,
+	folderId: string,
+	target: ShareTargetAro,
+	permissionType: number,
+	ctx: PassboltContext,
+	itemIndex: number,
+	counts: ShareCounts,
+): Promise<void> {
+	const qs = { 'filter[has-parent]': folderId, 'contain[permission]': 1 };
+	type Owned = { id: string; permission?: { type: number } };
+	const isOwner = (item: Owned) => item.permission?.type === PermissionType.OWNER;
+
+	const resources = (await passboltApiRequestAllItems.call(
+		this,
+		HttpMethod.GET,
+		PASSBOLT_API.RESOURCES,
+		undefined,
+		qs,
+		ctx,
+	)) as unknown as Owned[];
+	for (const resource of resources) {
+		if (!isOwner(resource)) {
+			counts.skipped++;
+			continue;
+		}
+		counts.secrets_added += await shareOneResource.call(
+			this,
+			resource.id,
+			target,
+			permissionType,
+			ctx,
+			itemIndex,
+		);
+		counts.resources_shared++;
+	}
+
+	const folders = (await passboltApiRequestAllItems.call(
+		this,
+		HttpMethod.GET,
+		PASSBOLT_API.FOLDERS,
+		undefined,
+		qs,
+		ctx,
+	)) as unknown as Owned[];
+	for (const folder of folders) {
+		if (!isOwner(folder)) {
+			counts.skipped++;
+			continue;
+		}
+		await shareOneFolder.call(this, folder.id, target, permissionType, ctx);
+		counts.folders_shared++;
+		await shareFolderContent.call(this, folder.id, target, permissionType, ctx, itemIndex, counts);
+	}
+}
+
+/** Shares a folder with a user or group, and by default everything inside it. */
 export async function shareFolder(this: IExecuteFunctions, i: number): Promise<JsonObject> {
 	const ctx = await getCredentialsAndPrivateKey(this);
 	const folderId = getId.call(this, Param.FOLDER_ID, i);
 	const permissionType = this.getNodeParameter(Param.PERMISSION_TYPE, i) as number;
+	const includeContent = this.getNodeParameter(Param.INCLUDE_CONTENT, i, true) as boolean;
 	const target = getShareTarget.call(this, i);
 
 	await shareOneFolder.call(this, folderId, target, permissionType, ctx);
+	const counts: ShareCounts = {
+		folders_shared: 1,
+		resources_shared: 0,
+		secrets_added: 0,
+		skipped: 0,
+	};
+	if (includeContent) {
+		await shareFolderContent.call(this, folderId, target, permissionType, ctx, i, counts);
+	}
 	return {
 		shared: true,
 		folder_id: folderId,
 		aro: target.aro,
 		aro_foreign_key: target.aroId,
 		type: permissionType,
+		...counts,
 	};
 }
