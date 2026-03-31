@@ -22,6 +22,7 @@ export enum Param {
 	PASSWORD = 'password',
 	// folder
 	FOLDER_ID = 'folderId',
+	DESTINATION_FOLDER_ID = 'destinationFolderId',
 	// user
 	USER_ID = 'userId',
 	// group
@@ -29,6 +30,7 @@ export enum Param {
 	// share
 	SHARE_WITH = 'shareWith',
 	PERMISSION_TYPE = 'permissionType',
+	INCLUDE_CONTENT = 'includeContent',
 	SHARE_USER_ID = 'shareUserId',
 	SHARE_GROUP_ID = 'shareGroupId',
 	// utility

@@ -7,3 +7,10 @@ export async function getFolders(this: ILoadOptionsFunctions): Promise<INodeProp
 	const { results } = await searchFolders.call(this);
 	return results.map(({ name, value }) => ({ name, value }));
 }
+
+/** The root of the user's workspace, then every folder: destinations of a move. */
+export async function getFoldersAndRoot(
+	this: ILoadOptionsFunctions,
+): Promise<INodePropertyOptions[]> {
+	return [{ name: '(Root)', value: '' }, ...(await getFolders.call(this))];
+}

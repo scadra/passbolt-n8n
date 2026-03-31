@@ -5,6 +5,7 @@ import {
 	folderDelete,
 	folderGet,
 	folderGetAll,
+	folderMove,
 	folderUpdate,
 } from '../nodes/Passbolt/handlers/folder.handlers';
 import { executeContext } from './context';
@@ -61,6 +62,13 @@ describe('folders', () => {
 		});
 		expect(await folderUpdate.call(context, 0)).toMatchObject({ folder_parent_id: 'p1' });
 		expect(passbolt.paths('PUT')).toEqual(['/move/folder/f1.json']);
+	});
+
+	it('moves a folder to the root', async () => {
+		const passbolt = await withFolders();
+		const context = executeContext(passbolt, { folderId: 'f1', destinationFolderId: '' });
+		expect(await folderMove.call(context, 0)).toMatchObject({ id: 'f1', folder_parent_id: null });
+		expect(passbolt.calls.at(-2)?.body).toEqual({ folder_parent_id: null });
 	});
 
 	it('deletes a folder picked from the list', async () => {

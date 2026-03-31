@@ -69,13 +69,15 @@ gpg --armor --export-secret-keys your@email.com
 - **Create** — Create a new password entry (auto-encrypted)
 - **Get** — Retrieve a password entry (auto-decrypted)
 - **Get Many** — List password entries (all secrets auto-decrypted)
-- **Update** — Update a password entry (auto re-encrypted)
+- **Move** — Move a password entry into a folder, or to the root
+- **Update** — Update a password entry (re-encrypted for everyone who has access)
 - **Delete** — Delete a password entry
 
 ### Folder
 - **Create** — Create a new folder
 - **Get** — Retrieve a folder
 - **Get Many** — List folders
+- **Move** — Move a folder into another folder, or to the root
 - **Update** — Update a folder (rename / move)
 - **Delete** — Delete a folder
 
@@ -88,7 +90,12 @@ gpg --armor --export-secret-keys your@email.com
 - **Get Many** — List groups with optional filters
 
 ### Share
-- **Share Resource** — Share a password with a user or group (re-encrypts the secret for each recipient)
+- **Get Password Permissions** — Who has access to a password, and how (read, update, owner)
+- **Share Folder** — Share a folder with a user or group; with **Include Content** (default),
+  also the passwords and folders inside it, at any depth, that you own
+- **Share Password** — Share a password with a user or group (re-encrypts the secret for each
+  recipient). Sharing again with someone who has access changes their permission.
+- **Unshare Password** — Remove the access of a user or group
 
 ### Picking passwords, folders, users and groups
 

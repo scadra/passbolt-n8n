@@ -5,6 +5,7 @@ import {
 	resourceDelete,
 	resourceGet,
 	resourceGetAll,
+	resourceMove,
 	resourceUpdate,
 } from '../nodes/Passbolt/handlers/resource.handlers';
 import { DECRYPTION_FAILED_SENTINEL } from '../nodes/Passbolt/constants';
@@ -148,6 +149,19 @@ describe('update a password', () => {
 		});
 
 		expect(await resourceUpdate.call(context, 0)).toEqual({ name: 'GitHub 2' });
+	});
+});
+
+describe('move a password', () => {
+	it('moves it into a folder, or to the root', async () => {
+		const passbolt = (await withResources()).on('PUT', `/move/resource/${R1}.json`, () => null);
+		const move = (destinationFolderId: string) =>
+			resourceMove.call(executeContext(passbolt, { resourceId: R1, destinationFolderId }), 0);
+
+		expect(await move('f1')).toMatchObject({ id: R1 });
+		expect(passbolt.calls.at(-2)?.body).toEqual({ folder_parent_id: 'f1' });
+		await move('');
+		expect(passbolt.calls.at(-2)?.body).toEqual({ folder_parent_id: null });
 	});
 });
 

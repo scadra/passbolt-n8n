@@ -17,10 +17,28 @@ export const shareOperations: INodeProperties[] = [
 		},
 		options: [
 			{
-				name: 'Share',
+				name: 'Get Password Permissions',
+				value: 'getPermissions',
+				description: 'List who has access to a resource, and how.',
+				action: 'Get the permissions of a resource',
+			},
+			{
+				name: 'Share Folder',
+				value: 'shareFolder',
+				description: 'Share a folder with a user or group.',
+				action: 'Share a folder',
+			},
+			{
+				name: 'Share Password',
 				value: 'shareResource',
 				description: 'Share a resource with a user or group.',
 				action: 'Share a resource',
+			},
+			{
+				name: 'Unshare Password',
+				value: 'unshareResource',
+				description: 'Remove the access of a user or group to a resource.',
+				action: 'Unshare a resource',
 			},
 		],
 		default: 'shareResource',
@@ -29,6 +47,26 @@ export const shareOperations: INodeProperties[] = [
 
 export const shareFields: INodeProperties[] = [
 	// ----------------------------------
+	//         share: shareFolder
+	// ----------------------------------
+	locator({
+		displayName: 'Folder',
+		name: 'folderId',
+		searchListMethod: 'searchFolders',
+		urlPath: 'folders',
+		description: 'The folder to share',
+		displayOptions: { show: { resource: ['share'], operation: ['shareFolder'] } },
+	}),
+	{
+		displayName: 'Include Content',
+		name: 'includeContent',
+		type: 'boolean',
+		default: true,
+		description:
+			'Whether to also share the passwords and folders inside, at any depth, that you own',
+		displayOptions: { show: { resource: ['share'], operation: ['shareFolder'] } },
+	},
+	// ----------------------------------
 	//         share: shareResource
 	// ----------------------------------
 	locator({
@@ -36,8 +74,13 @@ export const shareFields: INodeProperties[] = [
 		name: 'resourceId',
 		searchListMethod: 'searchResources',
 		urlPath: 'passwords',
-		description: 'The password to share',
-		displayOptions: { show: { resource: ['share'], operation: ['shareResource'] } },
+		description: 'The password to share, or to read or remove the access of',
+		displayOptions: {
+			show: {
+				resource: ['share'],
+				operation: ['getPermissions', 'shareResource', 'unshareResource'],
+			},
+		},
 	}),
 	{
 		displayName: 'Share With',
@@ -54,7 +97,7 @@ export const shareFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['share'],
-				operation: ['shareResource'],
+				operation: ['shareFolder', 'shareResource', 'unshareResource'],
 			},
 		},
 	},
@@ -65,7 +108,11 @@ export const shareFields: INodeProperties[] = [
 		urlPath: 'users',
 		description: 'The user to share with',
 		displayOptions: {
-			show: { resource: ['share'], operation: ['shareResource'], shareWith: ['user'] },
+			show: {
+				resource: ['share'],
+				operation: ['shareFolder', 'shareResource', 'unshareResource'],
+				shareWith: ['user'],
+			},
 		},
 	}),
 	locator({
@@ -75,7 +122,11 @@ export const shareFields: INodeProperties[] = [
 		urlPath: 'groups',
 		description: 'The group to share with',
 		displayOptions: {
-			show: { resource: ['share'], operation: ['shareResource'], shareWith: ['group'] },
+			show: {
+				resource: ['share'],
+				operation: ['shareFolder', 'shareResource', 'unshareResource'],
+				shareWith: ['group'],
+			},
 		},
 	}),
 	{
@@ -98,7 +149,7 @@ export const shareFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['share'],
-				operation: ['shareResource'],
+				operation: ['shareFolder', 'shareResource'],
 			},
 		},
 	},

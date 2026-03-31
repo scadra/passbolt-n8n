@@ -41,7 +41,7 @@ Passbolt uses end-to-end GPG encryption with JWT auth. `GenericFunctions.ts` imp
 3. **Per-execution context**: `getCredentialsAndPrivateKey` memoizes the decrypted key per `IExecuteFunctions` (WeakMap), so the key is decrypted once per run.
 4. **Secret encryption**: secrets are stored as JSON `{ password, description }` encrypted with OpenPGP. `encryptSecretForSelf` derives the public key from the user's private key. `encryptSecretForUser` fetches the recipient's armored public key from the API. Updating a secret re-encrypts it for every user with access (`filter[has-access]`).
 
-Passbolt wraps every response in `{ header, body }`: `passboltApiRequest` returns `body`, and turns `header.message` plus validation errors into the `NodeApiError` message. Known API quirks: `/groups.json` ignores `page` (the paginator stops on a page with nothing new), and moving a folder needs `PUT /move/folder/:id.json` (`folder_parent_id` is ignored on `PUT /folders/:id.json`).
+Passbolt wraps every response in `{ header, body }`: `passboltApiRequest` returns `body`, and turns `header.message` plus validation errors into the `NodeApiError` message. Known API quirks: a share entry for someone who already has a permission must carry that permission's `id` (otherwise `permission_unique` fails), and `{ id, delete: true }` removes it; `/share/folder/:id.json` only shares the folder itself, so `shareFolder` walks the content (`filter[has-parent]`) and shares what the user owns; `/groups.json` ignores `page` (the paginator stops on a page with nothing new), and moving a folder needs `PUT /move/folder/:id.json` (`folder_parent_id` is ignored on `PUT /folders/:id.json`).
 
 ### Node structure
 

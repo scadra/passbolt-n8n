@@ -12,6 +12,7 @@ import {
 	resourceDelete,
 	resourceGet,
 	resourceGetAll,
+	resourceMove,
 	resourceUpdate,
 } from './handlers/resource.handlers';
 import {
@@ -19,11 +20,17 @@ import {
 	folderDelete,
 	folderGet,
 	folderGetAll,
+	folderMove,
 	folderUpdate,
 } from './handlers/folder.handlers';
 import { userGet, userGetAll } from './handlers/user.handlers';
 import { groupGet, groupGetAll } from './handlers/group.handlers';
-import { shareResource } from './handlers/share.handlers';
+import {
+	getPermissions,
+	shareFolder,
+	shareResource,
+	unshareResource,
+} from './handlers/share.handlers';
 import { decrypt } from './handlers/utility.handlers';
 
 import { resourceOperations, resourceFields } from './descriptions/ResourceDescription';
@@ -36,7 +43,7 @@ import { Resource } from './constants';
 import { Param } from './handlers/utils';
 import { passboltApiTest } from './CredentialTest';
 import { searchFolders, searchGroups, searchResources, searchUsers } from './methods/listSearch';
-import { getFolders } from './methods/loadOptions';
+import { getFolders, getFoldersAndRoot } from './methods/loadOptions';
 
 /** Type signature for per-item operation handlers. */
 type HandlerFn = (this: IExecuteFunctions, i: number) => Promise<JsonObject | JsonObject[]>;
@@ -103,7 +110,7 @@ export class Passbolt implements INodeType {
 	methods = {
 		credentialTest: { passboltApiTest },
 		listSearch: { searchFolders, searchGroups, searchResources, searchUsers },
-		loadOptions: { getFolders },
+		loadOptions: { getFolders, getFoldersAndRoot },
 	};
 
 	/**
@@ -123,6 +130,7 @@ export class Passbolt implements INodeType {
 				delete: resourceDelete,
 				get: resourceGet,
 				getAll: resourceGetAll,
+				move: resourceMove,
 				update: resourceUpdate,
 			},
 			[Resource.FOLDER]: {
@@ -130,6 +138,7 @@ export class Passbolt implements INodeType {
 				delete: folderDelete,
 				get: folderGet,
 				getAll: folderGetAll,
+				move: folderMove,
 				update: folderUpdate,
 			},
 			[Resource.USER]: {
@@ -141,7 +150,10 @@ export class Passbolt implements INodeType {
 				getAll: groupGetAll,
 			},
 			[Resource.SHARE]: {
+				getPermissions,
+				shareFolder,
 				shareResource,
+				unshareResource,
 			},
 			[Resource.UTILITY]: {
 				decrypt,
