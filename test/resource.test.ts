@@ -45,6 +45,7 @@ describe('get a password', () => {
 
 		expect(resource.name).toBe('GitHub');
 		expect(resource.secret_clear).toEqual({ password: 'gh-pass', description: 'notes' });
+		expect(resource).not.toHaveProperty('secrets');
 		expect(passbolt.calls.at(-1)?.qs).toEqual({ 'contain[secret]': 1 });
 	});
 });

@@ -106,17 +106,19 @@ export async function resourceGet(this: IExecuteFunctions, i: number): Promise<J
 		ctx,
 	)) as PassboltResource;
 
-	const firstSecret = resource.secrets?.[0];
+	const { secrets, ...output } = resource;
+	const firstSecret = secrets?.[0];
 	if (firstSecret) {
 		const decrypted = await decryptSecretWithCtx(firstSecret.data, ctx);
 		try {
-			resource.secret_clear = JSON.parse(decrypted) as PassboltResource['secret_clear'];
+			output.secret_clear = JSON.parse(decrypted) as PassboltResource['secret_clear'];
 		} catch {
-			resource.secret_clear = decrypted;
+			output.secret_clear = decrypted;
 		}
 	}
 
-	return resource as JsonObject;
+	// The armored secret is of no use in a workflow: only its decrypted form is returned.
+	return output as JsonObject;
 }
 
 const SECRET_BATCH = 100;
