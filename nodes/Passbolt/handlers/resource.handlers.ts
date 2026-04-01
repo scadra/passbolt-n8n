@@ -13,6 +13,7 @@ import {
 import type {
 	PassboltContext,
 	PassboltResource,
+	PassboltSecret,
 	PassboltSecretClear,
 	PassboltUser,
 } from '../types';
@@ -118,6 +119,39 @@ export async function resourceGet(this: IExecuteFunctions, i: number): Promise<J
 	return resource as JsonObject;
 }
 
+const SECRET_BATCH = 100;
+
+/**
+ * Fetches the user's secret of each resource. Passbolt leaves `secrets` empty on a
+ * paginated index request (any `limit`), so secrets are read by ID, without `limit`,
+ * in batches.
+ */
+async function fetchSecrets(
+	this: IExecuteFunctions,
+	resourceIds: string[],
+	ctx: PassboltContext,
+): Promise<Map<string, PassboltSecret>> {
+	const secrets = new Map<string, PassboltSecret>();
+	for (let start = 0; start < resourceIds.length; start += SECRET_BATCH) {
+		const batch = (await passboltApiRequest.call(
+			this,
+			HttpMethod.GET,
+			PASSBOLT_API.RESOURCES,
+			undefined,
+			{
+				'filter[has-id]': resourceIds.slice(start, start + SECRET_BATCH),
+				...PASSBOLT_CONTAIN.secret,
+			},
+			ctx,
+		)) as unknown as PassboltResource[];
+		for (const resource of batch) {
+			const secret = resource.secrets?.[0];
+			if (secret) secrets.set(resource.id, secret);
+		}
+	}
+	return secrets;
+}
+
 /**
  * Fetches all (or a capped number of) Passbolt resources with decrypted secrets.
  *
@@ -132,10 +166,9 @@ export async function resourceGetAll(this: IExecuteFunctions, i: number): Promis
 		string,
 		string | number | boolean
 	>;
-	const qs: Record<string, string | number | boolean> = {
-		...Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '' && v !== false)),
-		...PASSBOLT_CONTAIN.secret,
-	};
+	const qs: Record<string, string | number | boolean> = Object.fromEntries(
+		Object.entries(filters).filter(([, v]) => v !== '' && v !== false),
+	);
 
 	let resources: PassboltResource[];
 	if (returnAll) {
@@ -161,13 +194,18 @@ export async function resourceGetAll(this: IExecuteFunctions, i: number): Promis
 		resources = (Array.isArray(response) ? response : [response]).slice(0, limit);
 	}
 
+	const secrets = await fetchSecrets.call(
+		this,
+		resources.map((r) => r.id),
+		ctx,
+	);
 	await Promise.all(
 		resources.map(async (resource) => {
-			const firstSecret = resource.secrets?.[0];
-			if (!firstSecret) return;
+			const secret = secrets.get(resource.id);
+			if (!secret) return;
 
 			try {
-				const decrypted = await decryptSecretWithCtx(firstSecret.data, ctx);
+				const decrypted = await decryptSecretWithCtx(secret.data, ctx);
 				try {
 					resource.secret_clear = JSON.parse(decrypted) as PassboltResource['secret_clear'];
 				} catch {

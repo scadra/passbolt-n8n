@@ -22,6 +22,9 @@ import { CHALLENGE_VERSION, PASSBOLT_API } from './constants';
 
 const CHALLENGE_EXPIRY_SECONDS = 600;
 
+/** Query-string parameters; arrays are sent as `key[]=a&key[]=b`, as Passbolt expects. */
+export type QueryString = Record<string, string | number | boolean | string[]>;
+
 /** n8n contexts that can call Passbolt: node execution, and option/list search loading. */
 export type PassboltFunctions = IExecuteFunctions | ILoadOptionsFunctions;
 
@@ -420,7 +423,7 @@ export async function passboltApiRequest(
 	method: IHttpRequestMethods,
 	endpoint: string,
 	body?: object,
-	qs?: Record<string, string | number | boolean>,
+	qs?: QueryString,
 	ctx?: PassboltContext,
 ): Promise<JsonObject> {
 	const context = ctx ?? (await getCredentialsAndPrivateKey(this));
@@ -434,6 +437,7 @@ export async function passboltApiRequest(
 			'Content-Type': 'application/json',
 		},
 		qs: qs ?? {},
+		arrayFormat: 'brackets',
 		skipSslCertificateValidation: context.allowUnauthorizedCerts,
 	};
 
@@ -492,7 +496,7 @@ export async function passboltApiRequestAllItems(
 	method: IHttpRequestMethods,
 	endpoint: string,
 	body?: object,
-	qs?: Record<string, string | number | boolean>,
+	qs?: QueryString,
 	ctx?: PassboltContext,
 ): Promise<JsonObject[]> {
 	const allQs = { ...qs };

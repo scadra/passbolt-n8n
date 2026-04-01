@@ -25,7 +25,14 @@ async function withResources(): Promise<FakePassbolt> {
 	];
 	return passbolt
 		.on('GET', `/resources/${R1}.json`, () => structuredClone(resources[0]))
-		.on('GET', '/resources.json', () => structuredClone(resources))
+		.on('GET', '/resources.json', (req) => {
+			const qs = req.qs as Record<string, unknown>;
+			const ids = qs['filter[has-id]'] as string[] | undefined;
+			const listed = structuredClone(resources).filter((r) => !ids || ids.includes(r.id));
+			// Like Passbolt: no secrets without contain[secret], nor on a paginated request.
+			const withSecrets = qs['contain[secret]'] && qs.limit === undefined;
+			return listed.map((r) => (withSecrets ? r : { ...r, secrets: [] }));
+		})
 		.on('GET', '/resource-types.json', () => [{ id: 'type-pd', slug: 'password-and-description' }])
 		.on('POST', '/resources.json', (req) => ({ id: 'new', ...(req.body as object) }))
 		.on('DELETE', `/resources/${R1}.json`, () => null);
@@ -63,11 +70,9 @@ describe('list passwords', () => {
 		});
 		await resourceGetAll.call(context, 0);
 
-		expect(passbolt.calls.at(-1)?.qs).toEqual({
-			'filter[has-parent]': 'folder-1',
-			'contain[secret]': 1,
-			limit: 10,
-		});
+		const [list, secrets] = passbolt.calls.slice(-2);
+		expect(list?.qs).toEqual({ 'filter[has-parent]': 'folder-1', limit: 10 });
+		expect(secrets?.qs).toEqual({ 'filter[has-id]': [R1, R2], 'contain[secret]': 1 });
 	});
 });
 
