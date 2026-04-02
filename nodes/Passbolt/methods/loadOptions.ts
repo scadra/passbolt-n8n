@@ -1,6 +1,6 @@
 import type { ILoadOptionsFunctions, INodePropertyOptions } from 'n8n-workflow';
 
-import { searchFolders } from './listSearch';
+import { searchFolders, searchGroups } from './listSearch';
 
 /** Every folder the user can see, for the parent-folder dropdowns inside collections. */
 export async function getFolders(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
@@ -13,4 +13,10 @@ export async function getFoldersAndRoot(
 	this: ILoadOptionsFunctions,
 ): Promise<INodePropertyOptions[]> {
 	return [{ name: '(Root)', value: '' }, ...(await getFolders.call(this))];
+}
+
+/** Every group, for the group filters. */
+export async function getGroups(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+	const { results } = await searchGroups.call(this);
+	return results.map(({ name, value }) => ({ name, value }));
 }

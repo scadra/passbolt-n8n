@@ -25,7 +25,7 @@ import {
 	ResourceTypeSlug,
 	HttpMethod,
 } from '../constants';
-import { getId, Param } from './utils';
+import { buildFiltersQs, getId, Param } from './utils';
 
 /**
  * Creates a new Passbolt resource (password entry).
@@ -164,13 +164,7 @@ async function fetchSecrets(
 export async function resourceGetAll(this: IExecuteFunctions, i: number): Promise<JsonObject[]> {
 	const ctx = await getCredentialsAndPrivateKey(this);
 	const returnAll = this.getNodeParameter(Param.RETURN_ALL, i);
-	const filters = this.getNodeParameter(Param.FILTERS, i) as Record<
-		string,
-		string | number | boolean
-	>;
-	const qs: Record<string, string | number | boolean> = Object.fromEntries(
-		Object.entries(filters).filter(([, v]) => v !== '' && v !== false),
-	);
+	const qs = buildFiltersQs.call(this, i);
 
 	let resources: PassboltResource[];
 	if (returnAll) {
@@ -196,6 +190,9 @@ export async function resourceGetAll(this: IExecuteFunctions, i: number): Promis
 		resources = (Array.isArray(response) ? response : [response]).slice(0, limit);
 	}
 
+	if (!this.getNodeParameter(Param.DECRYPT_SECRETS, i, true)) {
+		return resources as JsonObject[];
+	}
 	const secrets = await fetchSecrets.call(
 		this,
 		resources.map((r) => r.id),

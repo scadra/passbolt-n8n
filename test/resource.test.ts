@@ -77,6 +77,27 @@ describe('list passwords', () => {
 	});
 });
 
+describe('list passwords faster', () => {
+	it('skips the secrets when asked', async () => {
+		const passbolt = await withResources();
+		const context = executeContext(passbolt, {
+			returnAll: false,
+			limit: 10,
+			decryptSecrets: false,
+			filters: { 'filter[is-owned-by-me]': true, 'filter[is-shared-with-me]': false },
+		});
+		const resources = await resourceGetAll.call(context, 0);
+
+		expect(resources.every((r) => !('secret_clear' in r))).toBe(true);
+		expect(passbolt.paths()).toEqual([
+			'/auth/verify.json',
+			'/auth/jwt/login.json',
+			'/resources.json',
+		]);
+		expect(passbolt.calls.at(-1)?.qs).toEqual({ 'filter[is-owned-by-me]': 1, limit: 10 });
+	});
+});
+
 describe('create a password', () => {
 	it('encrypts the password and the description for the user', async () => {
 		const passbolt = await withResources();

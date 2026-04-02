@@ -20,6 +20,7 @@ export enum Param {
 	// resource
 	RESOURCE_ID = 'resourceId',
 	PASSWORD = 'password',
+	DECRYPT_SECRETS = 'decryptSecrets',
 	// folder
 	FOLDER_ID = 'folderId',
 	DESTINATION_FOLDER_ID = 'destinationFolderId',
@@ -44,7 +45,7 @@ export function getId(this: IExecuteFunctions, name: Param, i: number): string {
 
 /**
  * Reads the `filters` node parameter for item `i` and returns a query-string
- * object with empty strings and `false` values removed.
+ * object with empty strings and `false` values removed, and `true` sent as `1`.
  */
 export function buildFiltersQs(
 	this: IExecuteFunctions,
@@ -54,7 +55,12 @@ export function buildFiltersQs(
 		string,
 		string | number | boolean
 	>;
-	return Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '' && v !== false));
+	return Object.fromEntries(
+		Object.entries(filters)
+			.filter(([, v]) => v !== '' && v !== false)
+			// Passbolt reads boolean filters as `1`.
+			.map(([k, v]) => [k, v === true ? 1 : v]),
+	);
 }
 
 /**

@@ -212,6 +212,15 @@ export const resourceFields: INodeProperties[] = [
 		},
 	},
 	{
+		displayName: 'Decrypt Secrets',
+		name: 'decryptSecrets',
+		type: 'boolean',
+		default: true,
+		description:
+			'Whether to fetch and decrypt the secret of each password. Turn off to list them faster.',
+		displayOptions: { show: { resource: ['resource'], operation: ['getAll'] } },
+	},
+	{
 		displayName: 'Filters',
 		name: 'filters',
 		type: 'collection',
@@ -248,11 +257,27 @@ export const resourceFields: INodeProperties[] = [
 				],
 			},
 			{
-				displayName: 'Shared with Group',
+				displayName: 'Owned by Me',
+				name: 'filter[is-owned-by-me]',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to return only the passwords you own',
+			},
+			{
+				displayName: 'Shared with Group Name or ID',
 				name: 'filter[is-shared-with-group]',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getGroups' },
 				default: '',
-				description: 'Return only resources shared with this group (UUID).',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+			},
+			{
+				displayName: 'Shared with Me',
+				name: 'filter[is-shared-with-me]',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to return only the passwords others shared with you',
 			},
 		],
 	},
