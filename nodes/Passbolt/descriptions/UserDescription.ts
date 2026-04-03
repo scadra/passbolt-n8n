@@ -97,11 +97,13 @@ export const userFields: INodeProperties[] = [
 				description: 'Search users by name or email.',
 			},
 			{
-				displayName: 'Member of Group',
+				displayName: 'Member of Group Name or ID',
 				name: 'filter[has-groups]',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getGroups' },
 				default: '',
-				description: 'Filter to users who are members of this group (UUID).',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 			{
 				displayName: 'Is Admin',

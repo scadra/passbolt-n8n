@@ -90,18 +90,22 @@ export const groupFields: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Has Users',
+				displayName: 'Has User Name or ID',
 				name: 'filter[has-users]',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getUsers' },
 				default: '',
-				description: 'Filter groups that contain this user UUID.',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 			{
-				displayName: 'Has Manager',
+				displayName: 'Has Manager Name or ID',
 				name: 'filter[has-managers]',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getUsers' },
 				default: '',
-				description: 'Filter to groups where this user (UUID) is a manager.',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 		],
 	},
