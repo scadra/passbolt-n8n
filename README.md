@@ -68,7 +68,9 @@ gpg --armor --export-secret-keys your@email.com
 ### Resource (Password)
 - **Create** — Create a new password entry (auto-encrypted)
 - **Get** — Retrieve a password entry (auto-decrypted)
-- **Get Many** — List password entries (all secrets auto-decrypted)
+- **Get Many** — List password entries, with their secrets decrypted (turn off
+  **Decrypt Secrets** to list faster). Filters: folder, favorite, owned by me, shared with me,
+  shared with a group
 - **Move** — Move a password entry into a folder, or to the root
 - **Update** — Update a password entry (re-encrypted for everyone who has access)
 - **Delete** — Delete a password entry
