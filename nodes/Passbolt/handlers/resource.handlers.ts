@@ -13,6 +13,7 @@ import {
 import type {
 	PassboltContext,
 	PassboltResource,
+	PassboltSecret,
 	PassboltSecretClear,
 	PassboltUser,
 } from '../types';
@@ -24,7 +25,7 @@ import {
 	ResourceTypeSlug,
 	HttpMethod,
 } from '../constants';
-import { getId, Param } from './utils';
+import { buildFiltersQs, getId, Param } from './utils';
 
 /**
  * Creates a new Passbolt resource (password entry).
@@ -105,17 +106,52 @@ export async function resourceGet(this: IExecuteFunctions, i: number): Promise<J
 		ctx,
 	)) as PassboltResource;
 
-	const firstSecret = resource.secrets?.[0];
+	const { secrets, ...output } = resource;
+	const firstSecret = secrets?.[0];
 	if (firstSecret) {
 		const decrypted = await decryptSecretWithCtx(firstSecret.data, ctx);
 		try {
-			resource.secret_clear = JSON.parse(decrypted) as PassboltResource['secret_clear'];
+			output.secret_clear = JSON.parse(decrypted) as PassboltResource['secret_clear'];
 		} catch {
-			resource.secret_clear = decrypted;
+			output.secret_clear = decrypted;
 		}
 	}
 
-	return resource as JsonObject;
+	// The armored secret is of no use in a workflow: only its decrypted form is returned.
+	return output as JsonObject;
+}
+
+const SECRET_BATCH = 100;
+
+/**
+ * Fetches the user's secret of each resource. Passbolt leaves `secrets` empty on a
+ * paginated index request (any `limit`), so secrets are read by ID, without `limit`,
+ * in batches.
+ */
+async function fetchSecrets(
+	this: IExecuteFunctions,
+	resourceIds: string[],
+	ctx: PassboltContext,
+): Promise<Map<string, PassboltSecret>> {
+	const secrets = new Map<string, PassboltSecret>();
+	for (let start = 0; start < resourceIds.length; start += SECRET_BATCH) {
+		const batch = (await passboltApiRequest.call(
+			this,
+			HttpMethod.GET,
+			PASSBOLT_API.RESOURCES,
+			undefined,
+			{
+				'filter[has-id]': resourceIds.slice(start, start + SECRET_BATCH),
+				...PASSBOLT_CONTAIN.secret,
+			},
+			ctx,
+		)) as unknown as PassboltResource[];
+		for (const resource of batch) {
+			const secret = resource.secrets?.[0];
+			if (secret) secrets.set(resource.id, secret);
+		}
+	}
+	return secrets;
 }
 
 /**
@@ -128,14 +164,7 @@ export async function resourceGet(this: IExecuteFunctions, i: number): Promise<J
 export async function resourceGetAll(this: IExecuteFunctions, i: number): Promise<JsonObject[]> {
 	const ctx = await getCredentialsAndPrivateKey(this);
 	const returnAll = this.getNodeParameter(Param.RETURN_ALL, i);
-	const filters = this.getNodeParameter(Param.FILTERS, i) as Record<
-		string,
-		string | number | boolean
-	>;
-	const qs: Record<string, string | number | boolean> = {
-		...Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '' && v !== false)),
-		...PASSBOLT_CONTAIN.secret,
-	};
+	const qs = buildFiltersQs.call(this, i);
 
 	let resources: PassboltResource[];
 	if (returnAll) {
@@ -161,13 +190,21 @@ export async function resourceGetAll(this: IExecuteFunctions, i: number): Promis
 		resources = (Array.isArray(response) ? response : [response]).slice(0, limit);
 	}
 
+	if (!this.getNodeParameter(Param.DECRYPT_SECRETS, i, true)) {
+		return resources as JsonObject[];
+	}
+	const secrets = await fetchSecrets.call(
+		this,
+		resources.map((r) => r.id),
+		ctx,
+	);
 	await Promise.all(
 		resources.map(async (resource) => {
-			const firstSecret = resource.secrets?.[0];
-			if (!firstSecret) return;
+			const secret = secrets.get(resource.id);
+			if (!secret) return;
 
 			try {
-				const decrypted = await decryptSecretWithCtx(firstSecret.data, ctx);
+				const decrypted = await decryptSecretWithCtx(secret.data, ctx);
 				try {
 					resource.secret_clear = JSON.parse(decrypted) as PassboltResource['secret_clear'];
 				} catch {
