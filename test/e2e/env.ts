@@ -37,7 +37,14 @@ export function context(params: Record<string, unknown> | Array<Record<string, u
 	const items = Array.isArray(params) ? params : [params];
 	return {
 		getInputData: () => items.map(() => ({ json: {} })),
-		getNodeParameter: (name: string, i: number, fallback?: unknown) => items[i]?.[name] ?? fallback,
+		getNodeParameter: (name: string, i: number, fallback?: unknown) => {
+			const value = items[i]?.[name];
+			// Resource locators: what `extractValue: true` returns.
+			if (value && typeof value === 'object' && '__rl' in value) {
+				return (value as unknown as { value: unknown }).value;
+			}
+			return value ?? fallback;
+		},
 		getCredentials: async () => credentials(),
 		getNode: () => ({
 			id: 'e2e',
@@ -55,3 +62,12 @@ export function context(params: Record<string, unknown> | Array<Record<string, u
 
 /** A name no other run uses, so suites can run against a shared server. */
 export const unique = (label: string) => `n8n e2e ${label} ${Date.now().toString(36)}`;
+
+/** Runs the Passbolt node on one item per parameter object and returns the output JSON. */
+export async function run(
+	params: Record<string, unknown> | Array<Record<string, unknown>>,
+): Promise<Array<Record<string, unknown>>> {
+	const { Passbolt } = await import('../../nodes/Passbolt/Passbolt.node');
+	const [output] = await new Passbolt().execute.call(context(params));
+	return (output ?? []).map((item) => item.json);
+}
