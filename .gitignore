@@ -3,3 +3,4 @@ dist/
 *.js.map
 .DS_Store
 *.tgz
+.env.e2e
