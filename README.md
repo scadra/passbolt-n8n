@@ -138,6 +138,20 @@ npm run typecheck
 npm test
 ```
 
+### End-to-end tests
+
+`npm run test:e2e` runs the node against a real Passbolt server: login, credential test,
+passwords, folders, sharing, users, groups and pickers. Each suite creates its own data and
+deletes it afterwards. Use a test server and a user without MFA:
+
+```bash
+cp .env.e2e.example .env.e2e   # then fill it in
+set -a; . ./.env.e2e; set +a
+npm run test:e2e
+```
+
+Without `PASSBOLT_E2E_URL` the suites are skipped.
+
 ## License
 
 MIT
