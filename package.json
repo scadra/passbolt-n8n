@@ -32,6 +32,7 @@
 		"format:check": "prettier nodes credentials test --check",
 		"typecheck": "tsc -p tsconfig.test.json",
 		"test": "vitest run",
+		"test:e2e": "vitest run -c vitest.e2e.config.ts",
 		"lint": "eslint nodes credentials",
 		"lintfix": "eslint nodes credentials --fix",
 		"prepublishOnly": "npm run build",
