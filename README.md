@@ -2,7 +2,9 @@
 
 An [n8n](https://n8n.io/) community node for [Passbolt](https://www.passbolt.com/) — the open-source password manager for teams.
 
-This node provides full CRUD operations for Passbolt resources (passwords), folders, users, groups, and sharing — with automatic GPG encryption/decryption of secrets.
+Create, read, update, move and share passwords and folders from your workflows, and look up
+users and groups. Secrets are encrypted and decrypted by the node with your OpenPGP key: they
+leave n8n encrypted, as they would from the Passbolt browser extension.
 
 ## Requirements
 
@@ -108,6 +110,16 @@ or give the **ID**, possibly from an expression.
 > **Passbolt 5:** names of passwords are encrypted in their metadata. Until the node
 > decrypts metadata, the password list shows their IDs (`<id> (encrypted name)`).
 
+## Limitations
+
+- **MFA**: a user with multi-factor authentication cannot log in yet. Use a dedicated user
+  without MFA.
+- **Passbolt 5 metadata**: names, usernames and URIs of v5 passwords are encrypted. The node
+  does not decrypt them yet: they come out encrypted, and the password list shows IDs.
+  **Create** makes `password-and-description` (v4) passwords, which a Passbolt 5 server
+  may refuse when v4 types are disabled.
+- **Self-hosted only**: the node bundles `openpgp`, so it cannot be verified for n8n Cloud.
+
 ## How It Works
 
 Passbolt uses end-to-end GPG encryption. This node handles the full authentication and encryption flow:
@@ -119,6 +131,12 @@ Passbolt uses end-to-end GPG encryption. This node handles the full authenticati
 4. **Updating**: A new password or description is re-encrypted for every user who has
    access to the password
 5. **Sharing**: Decrypts the secret, then re-encrypts it with each recipient's public key
+
+## Example
+
+[`examples/share-new-password.json`](examples/share-new-password.json) creates a password in a
+folder and shares it with a group. Import it in n8n (**Workflows > Import from File**), pick
+your Passbolt credential, folder and group, and run it.
 
 ## Development
 
