@@ -23,7 +23,7 @@
 	"engines": {
 		"node": ">=22.0.0"
 	},
-	"license": "MIT",
+	"license": "AGPL-3.0-or-later",
 	"main": "dist/nodes/Passbolt/Passbolt.node.js",
 	"scripts": {
 		"build": "tsc && gulp build:icons",
