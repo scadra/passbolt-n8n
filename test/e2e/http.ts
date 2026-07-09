@@ -2,7 +2,7 @@ import { request } from 'node:https';
 import type { IHttpRequestOptions } from 'n8n-workflow';
 
 /** `host:port:address`, like curl's `--resolve`: reach a ddev name from a container. */
-function lookupFor(resolve: string | undefined) {
+export function lookupFor(resolve: string | undefined) {
 	if (!resolve) return undefined;
 	const [host, , address] = resolve.split(':');
 	return (hostname: string, options: { all?: boolean }, callback: (...args: unknown[]) => void) => {

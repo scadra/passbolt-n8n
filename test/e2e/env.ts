@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import type { IExecuteFunctions } from 'n8n-workflow';
 import { vi } from 'vitest';
 
-import { httpRequest } from './http';
+import { Agent, setGlobalDispatcher } from 'undici';
+
+import { httpRequest, lookupFor } from './http';
 
 /**
  * End-to-end settings, from the environment (see `.env.e2e.example`). Without
@@ -21,6 +23,15 @@ export const e2e = process.env.PASSBOLT_E2E_URL
 			shareGroupId: process.env.PASSBOLT_E2E_SHARE_GROUP_ID ?? '',
 		}
 	: undefined;
+
+// The SDK uses the global `fetch`: route it like `http` (resolve, self-signed certificate).
+if (e2e?.resolve || e2e?.insecure) {
+	setGlobalDispatcher(
+		new Agent({
+			connect: { rejectUnauthorized: !e2e.insecure, lookup: lookupFor(e2e.resolve) as never },
+		}),
+	);
+}
 
 export const credentials = () => ({
 	serverUrl: e2e?.url ?? '',

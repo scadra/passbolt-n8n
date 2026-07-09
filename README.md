@@ -172,4 +172,4 @@ Without `PASSBOLT_E2E_URL` the suites are skipped.
 
 ## License
 
-MIT
+[AGPL-3.0-or-later](LICENSE). The node is built on the Passbolt SDK, which is AGPL as well.

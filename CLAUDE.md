@@ -35,6 +35,10 @@ This is an **n8n community node package** that integrates the [Passbolt](https:/
 - `nodes/Passbolt/Passbolt.node.ts` — the single n8n node, handles all resources/operations
 - `nodes/Passbolt/GenericFunctions.ts` — all GPG crypto and HTTP logic
 
+### Passbolt SDK
+
+The node is moving to `@switch-case/passbolt-sdk` (the Rust SDK compiled to WebAssembly, AGPL), imported only through `nodes/Passbolt/sdk.ts`. The SDK does its HTTP with the global `fetch`, not with n8n's `httpRequest`: n8n's proxy and SSL settings do not apply to it. In the e2e tests, `test/e2e/env.ts` routes `fetch` through an undici dispatcher (`PASSBOLT_E2E_RESOLVE`, `PASSBOLT_E2E_TLS_SKIP_VERIFY`).
+
 ### GPG authentication flow
 
 Passbolt uses end-to-end GPG encryption with JWT auth. `GenericFunctions.ts` implements:
