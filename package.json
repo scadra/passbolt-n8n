@@ -71,6 +71,7 @@
 		"n8n-workflow": "^1.36.0",
 		"prettier": "^3.2.0",
 		"typescript": "~5.4.0",
+		"undici": "^6.29.1",
 		"vitest": "^3.2.7"
 	},
 	"peerDependencies": {
