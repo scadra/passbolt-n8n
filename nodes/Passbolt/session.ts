@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { IExecuteFunctions, ILoadOptionsFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
+import type { LoginOptions } from './sdk';
 import { PassboltSession } from './sdk';
 import type { PassboltApiCredentials } from './types';
 
@@ -32,15 +33,34 @@ export function normalizeServerUrl(url: string): string {
 	return url.trim().replace(/\/+$/, '');
 }
 
-/** Opens a session with the SDK: GPG login, then the server checks of the SDK. */
+/** Upper-case hexadecimal, without spaces: how fingerprints are compared. */
+function normalizeFingerprint(fingerprint: string): string {
+	return fingerprint.replace(/\s+/g, '').toUpperCase();
+}
+
+/**
+ * Opens a session with the SDK: GPG login, then the server checks of the SDK. With a
+ * pinned server key fingerprint, refuses a server whose key changed (another server, or
+ * someone in between).
+ */
 export async function login(credentials: PassboltApiCredentials): Promise<PassboltSession> {
+	const serverUrl = normalizeServerUrl(credentials.serverUrl);
 	// Keys pasted with literal `\n` or CRLF line endings still parse.
 	const privateKey = credentials.privateKey.replace(/\\n/g, '\n').replace(/\r\n/g, '\n').trim();
-	return PassboltSession.login(
-		normalizeServerUrl(credentials.serverUrl),
-		privateKey,
-		credentials.passphrase,
-	);
+	const options: LoginOptions = {};
+
+	if (credentials.serverKeyFingerprint?.trim()) {
+		const serverKey = await PassboltSession.fetchServerKey(serverUrl);
+		const expected = normalizeFingerprint(credentials.serverKeyFingerprint);
+		if (normalizeFingerprint(serverKey.fingerprint) !== expected) {
+			throw new Error(
+				`The key of the server (${serverKey.fingerprint}) is not the pinned one (${expected})`,
+			);
+		}
+		options.serverPublicKey = serverKey.armoredKey;
+	}
+
+	return PassboltSession.login(serverUrl, privateKey, credentials.passphrase, options);
 }
 
 /** Forgets every cached session (tests). */

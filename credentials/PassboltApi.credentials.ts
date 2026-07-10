@@ -67,6 +67,16 @@ export class PassboltApi implements ICredentialType {
 			required: true,
 		},
 		{
+			displayName: 'Server Key Fingerprint',
+			name: 'serverKeyFingerprint',
+			type: 'string',
+			default: '',
+			placeholder: '2FC8 9458 33C5 1946 E937 F9FE D47B 0811 573E E67E',
+			description:
+				'Fingerprint of the OpenPGP key of your Passbolt server, as shown by your administrator. ' +
+				'When set, the node refuses a server whose key is different.',
+		},
+		{
 			displayName: 'Ignore SSL Issues (Insecure)',
 			name: 'allowUnauthorizedCerts',
 			type: 'boolean',

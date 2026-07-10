@@ -7,6 +7,7 @@ export { PassboltSession, getKeyFingerprint } from '@switch-case/passbolt-sdk';
 export type {
 	Folder,
 	Group,
+	LoginOptions,
 	NewResource,
 	Permission,
 	Resource,

@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IExecuteFunctions } from 'n8n-workflow';
 
-vi.mock('../nodes/Passbolt/sdk', () => ({ PassboltSession: { login: vi.fn() } }));
+vi.mock('../nodes/Passbolt/sdk', () => ({
+	PassboltSession: { login: vi.fn(), fetchServerKey: vi.fn() },
+}));
 
 import { PassboltSession } from '../nodes/Passbolt/sdk';
-import { clearSessions, withSession } from '../nodes/Passbolt/session';
+import { clearSessions, login as openSession, withSession } from '../nodes/Passbolt/session';
 
 const login = vi.mocked(PassboltSession.login);
+const fetchServerKey = vi.mocked(PassboltSession.fetchServerKey);
 
 function fakeSession(name: string, authenticated = true) {
 	return { name, checkAuth: vi.fn(async () => authenticated) } as unknown as PassboltSession;
@@ -40,7 +43,7 @@ describe('withSession', () => {
 		await withSession.call(context(), async () => null);
 
 		expect(login).toHaveBeenCalledTimes(1);
-		expect(login).toHaveBeenCalledWith('https://passbolt.test', 'KEY\nLINE', 'pass');
+		expect(login).toHaveBeenCalledWith('https://passbolt.test', 'KEY\nLINE', 'pass', {});
 	});
 
 	it('does not share a session with another passphrase', async () => {
@@ -84,5 +87,35 @@ describe('withSession', () => {
 			}),
 		).rejects.toThrow('400');
 		expect(login).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('pinned server key', () => {
+	const credentials = {
+		serverUrl: 'https://passbolt.test',
+		userId: '',
+		privateKey: 'KEY',
+		passphrase: 'pass',
+		serverKeyFingerprint: '2fc8 9458 33c5 1946',
+	};
+
+	beforeEach(() => {
+		login.mockReset().mockResolvedValue(fakeSession('s'));
+		fetchServerKey.mockReset();
+	});
+
+	it('logs in with the server key when its fingerprint is the pinned one', async () => {
+		fetchServerKey.mockResolvedValue({ fingerprint: '2FC8945833C51946', armoredKey: 'SERVER KEY' });
+		await openSession(credentials);
+
+		expect(login).toHaveBeenCalledWith('https://passbolt.test', 'KEY', 'pass', {
+			serverPublicKey: 'SERVER KEY',
+		});
+	});
+
+	it('refuses a server whose key changed', async () => {
+		fetchServerKey.mockResolvedValue({ fingerprint: 'AAAA', armoredKey: 'OTHER KEY' });
+		await expect(openSession(credentials)).rejects.toThrow('is not the pinned one');
+		expect(login).not.toHaveBeenCalled();
 	});
 });
