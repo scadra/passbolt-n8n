@@ -113,6 +113,11 @@ describe('pinned server key', () => {
 		});
 	});
 
+	it('answers the MFA challenge with the TOTP of the secret', async () => {
+		await openSession({ ...credentials, serverKeyFingerprint: '', totpSecret: 'GEZDGNBVGY3TQOJQ' });
+		expect(login.mock.calls[0]?.[3]).toEqual({ totpCode: expect.stringMatching(/^\d{6}$/) });
+	});
+
 	it('refuses a server whose key changed', async () => {
 		fetchServerKey.mockResolvedValue({ fingerprint: 'AAAA', armoredKey: 'OTHER KEY' });
 		await expect(openSession(credentials)).rejects.toThrow('is not the pinned one');

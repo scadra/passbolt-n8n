@@ -67,6 +67,16 @@ export class PassboltApi implements ICredentialType {
 			required: true,
 		},
 		{
+			displayName: 'TOTP Secret (MFA)',
+			name: 'totpSecret',
+			type: 'string',
+			typeOptions: { password: true },
+			default: '',
+			description:
+				'Only if the user has MFA with an authenticator app: the base32 secret of the TOTP ' +
+				'(the text under the QR code when setting it up). The node then answers the MFA challenge.',
+		},
+		{
 			displayName: 'Server Key Fingerprint',
 			name: 'serverKeyFingerprint',
 			type: 'string',

@@ -4,6 +4,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import type { LoginOptions } from './sdk';
 import { PassboltSession } from './sdk';
+import { totpCode } from './totp';
 import type { PassboltApiCredentials } from './types';
 
 /** n8n contexts that can open a Passbolt session. */
@@ -41,7 +42,7 @@ function normalizeFingerprint(fingerprint: string): string {
 /**
  * Opens a session with the SDK: GPG login, then the server checks of the SDK. With a
  * pinned server key fingerprint, refuses a server whose key changed (another server, or
- * someone in between).
+ * someone in between). With a TOTP secret, answers the MFA challenge.
  */
 export async function login(credentials: PassboltApiCredentials): Promise<PassboltSession> {
 	const serverUrl = normalizeServerUrl(credentials.serverUrl);
@@ -58,6 +59,10 @@ export async function login(credentials: PassboltApiCredentials): Promise<Passbo
 			);
 		}
 		options.serverPublicKey = serverKey.armoredKey;
+	}
+
+	if (credentials.totpSecret?.trim()) {
+		options.totpCode = totpCode(credentials.totpSecret);
 	}
 
 	return PassboltSession.login(serverUrl, privateKey, credentials.passphrase, options);

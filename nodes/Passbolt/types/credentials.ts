@@ -6,4 +6,5 @@ export interface PassboltApiCredentials {
 	passphrase: string;
 	allowUnauthorizedCerts?: boolean;
 	serverKeyFingerprint?: string;
+	totpSecret?: string;
 }
