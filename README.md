@@ -44,10 +44,12 @@ You need the following from your Passbolt instance:
 | **User ID** | Your Passbolt user UUID (found in your profile) |
 | **Private Key** | Your OpenPGP private key in armored format |
 | **Passphrase** | The passphrase that protects your private key |
+| **TOTP Secret (MFA)** | Only if the user has MFA with an authenticator app: the base32 secret |
+| **Server Key Fingerprint** | Optional: the node then refuses a server whose OpenPGP key changed |
 | **Ignore SSL Issues** | Only for a test server with a self-signed certificate |
 
-When you save the credential, n8n tests it with a real GPG login: a wrong URL, user ID,
-private key or passphrase is reported right away.
+When you save the credential, n8n tests it with a real login: a wrong URL, private key,
+passphrase, TOTP secret or server key is reported right away.
 
 > **Tip:** create a dedicated Passbolt user for n8n and share with it only the passwords
 > and folders your workflows need. Every action of the node shows up in Passbolt under
@@ -112,8 +114,7 @@ or give the **ID**, possibly from an expression.
 
 ## Limitations
 
-- **MFA**: a user with multi-factor authentication cannot log in yet. Use a dedicated user
-  without MFA.
+- **MFA**: only TOTP (authenticator app) is supported, not Duo or Yubikey.
 - **Passbolt 5 metadata**: names, usernames and URIs of v5 passwords are encrypted. The node
   does not decrypt them yet: they come out encrypted, and the password list shows IDs.
   **Create** makes `password-and-description` (v4) passwords, which a Passbolt 5 server
