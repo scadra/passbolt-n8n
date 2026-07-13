@@ -38,9 +38,9 @@ export function fakeSession(userId = 'ada-id') {
 		getGroup: vi.fn(),
 		listGroups: vi.fn(),
 	};
-	vi.mocked(withSession).mockImplementation(function (this: unknown, operation) {
-		return operation(session as unknown as PassboltSession);
-	});
+	vi.mocked(withSession).mockImplementation(async (_ef, operation) =>
+		operation(session as unknown as PassboltSession),
+	);
 	return session;
 }
 

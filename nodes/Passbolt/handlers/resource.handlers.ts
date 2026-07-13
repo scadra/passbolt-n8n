@@ -26,6 +26,8 @@ import {
 	HttpMethod,
 } from '../constants';
 import { buildFiltersQs, getId, Param } from './utils';
+import type { ResourceView } from '../sdk';
+import { withSession } from '../session';
 
 /**
  * Creates a new Passbolt resource (password entry).
@@ -88,37 +90,15 @@ export async function resourceDelete(this: IExecuteFunctions, i: number): Promis
 }
 
 /**
- * Fetches a single Passbolt resource by ID and decrypts its secret.
- *
- * Requests the resource with `contain[secret]=1`, then decrypts the first
- * secret entry and attaches it as `secret_clear`.
+ * Fetches a password with the SDK: its v5 metadata (name, username, URIs…) and its secret
+ * decrypted, for every resource type. Outputs the SDK's resource view: `name`,
+ * `username`, `uri(s)`, `description`, `password`, `secret`, `resource_type`…
  */
 export async function resourceGet(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-	const ctx = await getCredentialsAndPrivateKey(this);
 	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
-
-	const resource = (await passboltApiRequest.call(
-		this,
-		HttpMethod.GET,
-		PASSBOLT_API.RESOURCE(resourceId),
-		undefined,
-		PASSBOLT_CONTAIN.secret,
-		ctx,
-	)) as PassboltResource;
-
-	const { secrets, ...output } = resource;
-	const firstSecret = secrets?.[0];
-	if (firstSecret) {
-		const decrypted = await decryptSecretWithCtx(firstSecret.data, ctx);
-		try {
-			output.secret_clear = JSON.parse(decrypted) as PassboltResource['secret_clear'];
-		} catch {
-			output.secret_clear = decrypted;
-		}
-	}
-
-	// The armored secret is of no use in a workflow: only its decrypted form is returned.
-	return output as JsonObject;
+	return withSession(this, async (session) =>
+		viewOutput(await session.getResourceView(resourceId)),
+	);
 }
 
 const SECRET_BATCH = 100;
@@ -231,6 +211,11 @@ function parseSecret(decrypted: string): PassboltSecretClear {
 		// Not JSON: a legacy `password-string` secret.
 	}
 	return { password: decrypted };
+}
+
+/** A resource view as n8n output: plain JSON. */
+function viewOutput(view: ResourceView): JsonObject {
+	return view as unknown as JsonObject;
 }
 
 /**

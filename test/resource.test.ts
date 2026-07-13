@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../nodes/Passbolt/session', () => ({ withSession: vi.fn() }));
 
 import {
 	resourceCreate,
@@ -10,6 +12,7 @@ import {
 } from '../nodes/Passbolt/handlers/resource.handlers';
 import { DECRYPTION_FAILED_SENTINEL } from '../nodes/Passbolt/constants';
 import { executeContext } from './context';
+import { fakeSession, paramsContext } from './fakeSession';
 import { decryptWith, encryptFor, FakePassbolt, generateKey } from './fakePassbolt';
 
 const R1 = '11111111-1111-4111-8111-111111111111';
@@ -39,14 +42,14 @@ async function withResources(): Promise<FakePassbolt> {
 }
 
 describe('get a password', () => {
-	it('decrypts the secret', async () => {
-		const passbolt = await withResources();
-		const resource = await resourceGet.call(executeContext(passbolt, { resourceId: R1 }), 0);
+	it('outputs the resource view of the SDK, metadata and secret decrypted', async () => {
+		const session = fakeSession();
+		const view = { id: R1, name: 'GitHub', resource_type: 'v5-default', password: 'gh-pass' };
+		session.getResourceView.mockResolvedValue(view);
+		const resource = await resourceGet.call(paramsContext({ resourceId: R1 }), 0);
 
-		expect(resource.name).toBe('GitHub');
-		expect(resource.secret_clear).toEqual({ password: 'gh-pass', description: 'notes' });
-		expect(resource).not.toHaveProperty('secrets');
-		expect(passbolt.calls.at(-1)?.qs).toEqual({ 'contain[secret]': 1 });
+		expect(resource).toEqual(view);
+		expect(session.getResourceView).toHaveBeenCalledWith(R1);
 	});
 });
 

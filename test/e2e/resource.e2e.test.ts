@@ -42,8 +42,13 @@ describe.runIf(e2e)('passwords', () => {
 		expect(created).toMatchObject({ name, username: 'ops', folder_parent_id: folder?.id });
 
 		const [read] = await run({ resource: 'resource', operation: 'get', resourceId });
-		expect(read?.secret_clear).toEqual({ password: 'first-pass', description: 'notes' });
-		expect(read).not.toHaveProperty('secrets');
+		expect(read).toMatchObject({
+			name,
+			username: 'ops',
+			uri: 'https://example.com',
+			description: 'notes',
+			password: 'first-pass',
+		});
 
 		const listed = await run({
 			resource: 'resource',
@@ -66,7 +71,7 @@ describe.runIf(e2e)('passwords', () => {
 			updateFields: { password: 'second-pass' },
 		});
 		const [updated] = await run({ resource: 'resource', operation: 'get', resourceId });
-		expect(updated?.secret_clear).toEqual({ password: 'second-pass', description: 'notes' });
+		expect(updated).toMatchObject({ password: 'second-pass', description: 'notes' });
 
 		const [moved] = await run({
 			resource: 'resource',
