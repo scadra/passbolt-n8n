@@ -106,24 +106,24 @@ describe('list passwords', () => {
 });
 
 describe('create a password', () => {
-	it('encrypts the password and the description for the user', async () => {
-		const passbolt = await withResources();
-		const context = executeContext(passbolt, {
+	it('creates it with the SDK and outputs its view', async () => {
+		const session = fakeSession();
+		session.createResource.mockResolvedValue({ id: 'new' });
+		session.getResourceView.mockResolvedValue({ id: 'new', name: 'AWS', password: 'aws-pass' });
+		const context = paramsContext({
 			name: 'AWS',
 			password: 'aws-pass',
 			additionalFields: { description: 'root', uri: 'https://aws.example', username: 'ops' },
 		});
-		const created = await resourceCreate.call(context, 0);
 
-		const sent = passbolt.calls.at(-1)?.body as {
-			resource_type_id: string;
-			secrets: Array<{ data: string }>;
-		};
-		expect(created).toMatchObject({ name: 'AWS', uri: 'https://aws.example', username: 'ops' });
-		expect(sent.resource_type_id).toBe('type-pd');
-		expect(JSON.parse(await decryptWith(sent.secrets[0]!.data, passbolt.user))).toEqual({
+		expect(await resourceCreate.call(context, 0)).toMatchObject({ id: 'new', name: 'AWS' });
+		expect(session.createResource).toHaveBeenCalledWith({
+			name: 'AWS',
 			password: 'aws-pass',
+			username: 'ops',
+			uris: ['https://aws.example'],
 			description: 'root',
+			folder_parent_id: null,
 		});
 	});
 });

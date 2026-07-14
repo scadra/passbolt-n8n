@@ -8,7 +8,6 @@ import {
 	decryptSecretWithCtx,
 	encryptSecretForSelfWithCtx,
 	encryptSecretForUserWithCtx,
-	getResourceTypeId,
 } from '../GenericFunctions';
 import type {
 	PassboltContext,
@@ -16,27 +15,16 @@ import type {
 	PassboltSecretClear,
 	PassboltUser,
 } from '../types';
-import {
-	DELETE_SUCCESS,
-	PASSBOLT_API,
-	PASSBOLT_CONTAIN,
-	ResourceTypeSlug,
-	HttpMethod,
-} from '../constants';
+import { DELETE_SUCCESS, PASSBOLT_API, PASSBOLT_CONTAIN, HttpMethod } from '../constants';
 import { getId, Param } from './utils';
-import type { ResourceView } from '../sdk';
+import type { NewResource, ResourceView } from '../sdk';
 import { withSession } from '../session';
 
 /**
- * Creates a new Passbolt resource (password entry).
- *
- * Encodes the secret as `{ password, description }` JSON, self-encrypts it,
- * and POSTs to `/resources.json`. Requires the `password-and-description`
- * resource type to be available on the server.
+ * Creates a password with the SDK, of the type the server creates by default (v5 when
+ * enabled, metadata encrypted), and outputs its resource view.
  */
 export async function resourceCreate(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-	const ctx = await getCredentialsAndPrivateKey(this);
-
 	const name = this.getNodeParameter(Param.NAME, i) as string;
 	const password = this.getNodeParameter(Param.PASSWORD, i) as string;
 	const additionalFields = this.getNodeParameter(Param.ADDITIONAL_FIELDS, i) as {
@@ -46,38 +34,18 @@ export async function resourceCreate(this: IExecuteFunctions, i: number): Promis
 		username?: string;
 	};
 
-	const resourceTypeId = await getResourceTypeId.call(
-		this,
-		ResourceTypeSlug.PASSWORD_AND_DESCRIPTION,
-		ctx,
-	);
-
-	const secretPayload = JSON.stringify({
-		password,
-		description: additionalFields.description ?? '',
-	});
-
-	const encryptedSecret = await encryptSecretForSelfWithCtx(secretPayload, ctx);
-
-	const body: Record<string, unknown> = {
+	const newResource: NewResource = {
 		name,
-		resource_type_id: resourceTypeId,
-		secrets: [{ data: encryptedSecret }],
+		password,
+		username: additionalFields.username || null,
+		uris: additionalFields.uri ? [additionalFields.uri] : [],
+		description: additionalFields.description || null,
+		folder_parent_id: additionalFields.folder_parent_id || null,
 	};
-	if (additionalFields.uri) body.uri = additionalFields.uri;
-	if (additionalFields.username) body.username = additionalFields.username;
-	if (additionalFields.folder_parent_id) {
-		body.folder_parent_id = additionalFields.folder_parent_id;
-	}
-
-	return passboltApiRequest.call(
-		this,
-		HttpMethod.POST,
-		PASSBOLT_API.RESOURCES,
-		body,
-		undefined,
-		ctx,
-	);
+	return withSession(this, async (session) => {
+		const created = await session.createResource(newResource);
+		return viewOutput(await session.getResourceView(created.id));
+	});
 }
 
 /** Deletes a Passbolt resource by ID. */
