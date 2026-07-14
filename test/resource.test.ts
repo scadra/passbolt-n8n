@@ -10,7 +10,6 @@ import {
 	resourceMove,
 	resourceUpdate,
 } from '../nodes/Passbolt/handlers/resource.handlers';
-import { DECRYPTION_FAILED_SENTINEL } from '../nodes/Passbolt/constants';
 import { executeContext } from './context';
 import { fakeSession, paramsContext } from './fakeSession';
 import { decryptWith, encryptFor, FakePassbolt, generateKey } from './fakePassbolt';
@@ -54,50 +53,55 @@ describe('get a password', () => {
 });
 
 describe('list passwords', () => {
-	it('decrypts every secret and flags the ones it cannot read', async () => {
-		const passbolt = await withResources();
-		const context = executeContext(passbolt, { returnAll: false, limit: 10, filters: {} });
-		const resources = await resourceGetAll.call(context, 0);
+	const views = [
+		{ id: 'r1', name: 'GitHub', folder_parent_id: 'f1' },
+		{ id: 'r2', name: 'GitLab', folder_parent_id: null },
+		{ id: 'r3', name: 'AWS', folder_parent_id: 'f1' },
+	];
+	const ids = (list: Array<{ id?: unknown }>) => list.map((r) => r.id);
 
-		expect(resources.map((r) => r.secret_clear)).toEqual([
-			{ password: 'gh-pass', description: 'notes' },
-			DECRYPTION_FAILED_SENTINEL,
-		]);
+	function withViews() {
+		const session = fakeSession();
+		session.listResourceViews.mockResolvedValue(structuredClone(views));
+		// listResources(search, favoritesOnly, ownedByMe)
+		session.listResources.mockImplementation(async (_search, favorites, owned) =>
+			favorites ? [{ id: 'r1' }] : owned ? [{ id: 'r1' }, { id: 'r2' }] : [],
+		);
+		return session;
+	}
+
+	it('decrypts names and secrets, and searches the decrypted names', async () => {
+		const session = withViews();
+		const context = paramsContext({ returnAll: true, filters: { search: 'git' } });
+
+		expect(ids(await resourceGetAll.call(context, 0))).toEqual(['r1', 'r2', 'r3']);
+		expect(session.listResourceViews).toHaveBeenCalledWith('git', true);
 	});
 
-	it('sends only the filters that are set', async () => {
-		const passbolt = await withResources();
-		const context = executeContext(passbolt, {
+	it('skips the secrets when asked, and stops at the limit', async () => {
+		const session = withViews();
+		const context = paramsContext({
 			returnAll: false,
-			limit: 10,
-			filters: { 'filter[has-parent]': 'folder-1', 'filter[is-favorite]': '' },
-		});
-		await resourceGetAll.call(context, 0);
-
-		const [list, secrets] = passbolt.calls.slice(-2);
-		expect(list?.qs).toEqual({ 'filter[has-parent]': 'folder-1', limit: 10 });
-		expect(secrets?.qs).toEqual({ 'filter[has-id]': [R1, R2], 'contain[secret]': 1 });
-	});
-});
-
-describe('list passwords faster', () => {
-	it('skips the secrets when asked', async () => {
-		const passbolt = await withResources();
-		const context = executeContext(passbolt, {
-			returnAll: false,
-			limit: 10,
+			limit: 2,
 			decryptSecrets: false,
-			filters: { 'filter[is-owned-by-me]': true, 'filter[is-shared-with-me]': false },
+			filters: {},
 		});
-		const resources = await resourceGetAll.call(context, 0);
 
-		expect(resources.every((r) => !('secret_clear' in r))).toBe(true);
-		expect(passbolt.paths()).toEqual([
-			'/auth/verify.json',
-			'/auth/jwt/login.json',
-			'/resources.json',
-		]);
-		expect(passbolt.calls.at(-1)?.qs).toEqual({ 'filter[is-owned-by-me]': 1, limit: 10 });
+		expect(ids(await resourceGetAll.call(context, 0))).toEqual(['r1', 'r2']);
+		expect(session.listResourceViews).toHaveBeenCalledWith(undefined, false);
+	});
+
+	it.each([
+		[{ 'filter[has-parent]': 'f1' }, ['r1', 'r3']],
+		[{ 'filter[is-favorite]': '1' }, ['r1']],
+		[{ 'filter[is-favorite]': '0' }, ['r2', 'r3']],
+		[{ 'filter[is-owned-by-me]': true }, ['r1', 'r2']],
+		[{ 'filter[is-shared-with-me]': true }, ['r3']],
+		[{ 'filter[has-parent]': 'f1', 'filter[is-owned-by-me]': true }, ['r1']],
+	])('filters %j', async (filters, expected) => {
+		withViews();
+		const context = paramsContext({ returnAll: true, filters });
+		expect(ids(await resourceGetAll.call(context, 0))).toEqual(expected);
 	});
 });
 

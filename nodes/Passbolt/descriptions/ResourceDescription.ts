@@ -234,6 +234,13 @@ export const resourceFields: INodeProperties[] = [
 		},
 		options: [
 			{
+				displayName: 'Name Contains',
+				name: 'search',
+				type: 'string',
+				default: '',
+				description: 'Return only the passwords whose name contains this text',
+			},
+			{
 				displayName: 'Folder Name or ID',
 				name: 'filter[has-parent]',
 				type: 'options',
@@ -249,7 +256,7 @@ export const resourceFields: INodeProperties[] = [
 				type: 'options',
 				noDataExpression: true,
 				default: '',
-				description: 'Return only favorited, only non-favorited, or all resources.',
+				description: 'Return only favorites, only non-favorites, or all passwords.',
 				options: [
 					{ name: 'Any', value: '' },
 					{ name: 'Yes', value: '1' },
@@ -262,15 +269,6 @@ export const resourceFields: INodeProperties[] = [
 				type: 'boolean',
 				default: false,
 				description: 'Whether to return only the passwords you own',
-			},
-			{
-				displayName: 'Shared with Group Name or ID',
-				name: 'filter[is-shared-with-group]',
-				type: 'options',
-				typeOptions: { loadOptionsMethod: 'getGroups' },
-				default: '',
-				description:
-					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 			{
 				displayName: 'Shared with Me',

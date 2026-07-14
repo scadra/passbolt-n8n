@@ -13,19 +13,17 @@ import {
 import type {
 	PassboltContext,
 	PassboltResource,
-	PassboltSecret,
 	PassboltSecretClear,
 	PassboltUser,
 } from '../types';
 import {
 	DELETE_SUCCESS,
-	DECRYPTION_FAILED_SENTINEL,
 	PASSBOLT_API,
 	PASSBOLT_CONTAIN,
 	ResourceTypeSlug,
 	HttpMethod,
 } from '../constants';
-import { buildFiltersQs, getId, Param } from './utils';
+import { getId, Param } from './utils';
 import type { ResourceView } from '../sdk';
 import { withSession } from '../session';
 
@@ -101,103 +99,49 @@ export async function resourceGet(this: IExecuteFunctions, i: number): Promise<J
 	);
 }
 
-const SECRET_BATCH = 100;
-
-/**
- * Fetches the user's secret of each resource. Passbolt leaves `secrets` empty on a
- * paginated index request (any `limit`), so secrets are read by ID, without `limit`,
- * in batches.
- */
-async function fetchSecrets(
-	this: IExecuteFunctions,
-	resourceIds: string[],
-	ctx: PassboltContext,
-): Promise<Map<string, PassboltSecret>> {
-	const secrets = new Map<string, PassboltSecret>();
-	for (let start = 0; start < resourceIds.length; start += SECRET_BATCH) {
-		const batch = (await passboltApiRequest.call(
-			this,
-			HttpMethod.GET,
-			PASSBOLT_API.RESOURCES,
-			undefined,
-			{
-				'filter[has-id]': resourceIds.slice(start, start + SECRET_BATCH),
-				...PASSBOLT_CONTAIN.secret,
-			},
-			ctx,
-		)) as unknown as PassboltResource[];
-		for (const resource of batch) {
-			const secret = resource.secrets?.[0];
-			if (secret) secrets.set(resource.id, secret);
-		}
-	}
-	return secrets;
+/** The Get Many filters, as the node parameters name them. */
+interface ResourceFilters {
+	search?: string;
+	'filter[has-parent]'?: string;
+	'filter[is-favorite]'?: '' | '1' | '0';
+	'filter[is-owned-by-me]'?: boolean;
+	'filter[is-shared-with-me]'?: boolean;
 }
 
 /**
- * Fetches all (or a capped number of) Passbolt resources with decrypted secrets.
- *
- * All secrets are decrypted in parallel via `Promise.all`. Each decryption
- * catches its own errors so that one undecryptable entry does not abort the
- * remaining results — those entries receive `secret_clear: DECRYPTION_FAILED_SENTINEL`.
+ * Lists passwords with the SDK, their v5 metadata decrypted, and their secrets unless
+ * Decrypt Secrets is off. The SDK searches the decrypted names; the other filters are
+ * applied here, with the IDs of the favorite or owned resources when they are asked for.
  */
 export async function resourceGetAll(this: IExecuteFunctions, i: number): Promise<JsonObject[]> {
-	const ctx = await getCredentialsAndPrivateKey(this);
 	const returnAll = this.getNodeParameter(Param.RETURN_ALL, i);
-	const qs = buildFiltersQs.call(this, i);
+	const decryptSecrets = this.getNodeParameter(Param.DECRYPT_SECRETS, i, true) as boolean;
+	const filters = this.getNodeParameter(Param.FILTERS, i, {}) as ResourceFilters;
 
-	let resources: PassboltResource[];
-	if (returnAll) {
-		resources = (await passboltApiRequestAllItems.call(
-			this,
-			HttpMethod.GET,
-			PASSBOLT_API.RESOURCES,
-			undefined,
-			qs,
-			ctx,
-		)) as PassboltResource[];
-	} else {
-		const limit = this.getNodeParameter(Param.LIMIT, i);
-		qs['limit'] = limit;
-		const response = (await passboltApiRequest.call(
-			this,
-			HttpMethod.GET,
-			PASSBOLT_API.RESOURCES,
-			undefined,
-			qs,
-			ctx,
-		)) as PassboltResource | PassboltResource[];
-		resources = (Array.isArray(response) ? response : [response]).slice(0, limit);
-	}
+	const views = await withSession(this, async (session) => {
+		let list = await session.listResourceViews(filters.search || undefined, decryptSecrets);
 
-	if (!this.getNodeParameter(Param.DECRYPT_SECRETS, i, true)) {
-		return resources as JsonObject[];
-	}
-	const secrets = await fetchSecrets.call(
-		this,
-		resources.map((r) => r.id),
-		ctx,
-	);
-	await Promise.all(
-		resources.map(async (resource) => {
-			const secret = secrets.get(resource.id);
-			if (!secret) return;
+		const folderId = filters['filter[has-parent]'];
+		if (folderId) list = list.filter((view) => view.folder_parent_id === folderId);
 
-			try {
-				const decrypted = await decryptSecretWithCtx(secret.data, ctx);
-				try {
-					resource.secret_clear = JSON.parse(decrypted) as PassboltResource['secret_clear'];
-				} catch {
-					resource.secret_clear = decrypted;
-				}
-			} catch {
-				// One undecryptable secret must not abort the entire result set.
-				resource.secret_clear = DECRYPTION_FAILED_SENTINEL;
-			}
-		}),
-	);
+		const favorite = filters['filter[is-favorite]'];
+		if (favorite === '1' || favorite === '0') {
+			const ids = new Set((await session.listResources(null, true, null)).map((r) => r.id));
+			list = list.filter((view) => ids.has(view.id) === (favorite === '1'));
+		}
 
-	return resources as JsonObject[];
+		const owned = filters['filter[is-owned-by-me]'];
+		const sharedWithMe = filters['filter[is-shared-with-me]'];
+		if (owned || sharedWithMe) {
+			const ids = new Set((await session.listResources(null, null, true)).map((r) => r.id));
+			if (owned) list = list.filter((view) => ids.has(view.id));
+			if (sharedWithMe) list = list.filter((view) => !ids.has(view.id));
+		}
+		return list;
+	});
+
+	const limited = returnAll ? views : views.slice(0, this.getNodeParameter(Param.LIMIT, i));
+	return limited.map(viewOutput);
 }
 
 /** Reads a decrypted secret: JSON for `password-and-description`, a bare password otherwise. */

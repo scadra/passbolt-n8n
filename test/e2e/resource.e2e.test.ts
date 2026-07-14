@@ -58,11 +58,17 @@ describe.runIf(e2e)('passwords', () => {
 			filters: { 'filter[has-parent]': folder?.id },
 		});
 		expect(listed).toEqual([
-			expect.objectContaining({
-				id: resourceId,
-				secret_clear: { password: 'first-pass', description: 'notes' },
-			}),
+			expect.objectContaining({ id: resourceId, name, password: 'first-pass' }),
 		]);
+
+		const searched = await run({
+			resource: 'resource',
+			operation: 'getAll',
+			returnAll: true,
+			decryptSecrets: false,
+			filters: { search: name },
+		});
+		expect(searched.map((r) => r.id)).toEqual([resourceId]);
 
 		await run({
 			resource: 'resource',
