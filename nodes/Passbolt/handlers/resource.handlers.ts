@@ -1,24 +1,15 @@
 import type { IExecuteFunctions, JsonObject } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
 
-import {
-	passboltApiRequest,
-	passboltApiRequestAllItems,
-	getCredentialsAndPrivateKey,
-	decryptSecretWithCtx,
-	encryptSecretForSelfWithCtx,
-	encryptSecretForUserWithCtx,
-} from '../GenericFunctions';
-import type {
-	PassboltContext,
-	PassboltResource,
-	PassboltSecretClear,
-	PassboltUser,
-} from '../types';
-import { DELETE_SUCCESS, PASSBOLT_API, PASSBOLT_CONTAIN, HttpMethod } from '../constants';
+import { passboltApiRequest } from '../GenericFunctions';
+import { DELETE_SUCCESS, PASSBOLT_API, HttpMethod } from '../constants';
 import { getId, Param } from './utils';
-import type { NewResource, ResourceView } from '../sdk';
+import type { NewResource, ResourceChanges, ResourceView } from '../sdk';
 import { withSession } from '../session';
+
+/** A resource view as n8n output: plain JSON. */
+function viewOutput(view: ResourceView): JsonObject {
+	return view as unknown as JsonObject;
+}
 
 /**
  * Creates a password with the SDK, of the type the server creates by default (v5 when
@@ -112,70 +103,11 @@ export async function resourceGetAll(this: IExecuteFunctions, i: number): Promis
 	return limited.map(viewOutput);
 }
 
-/** Reads a decrypted secret: JSON for `password-and-description`, a bare password otherwise. */
-function parseSecret(decrypted: string): PassboltSecretClear {
-	try {
-		const parsed = JSON.parse(decrypted) as unknown;
-		if (parsed && typeof parsed === 'object' && 'password' in parsed) {
-			return parsed as PassboltSecretClear;
-		}
-	} catch {
-		// Not JSON: a legacy `password-string` secret.
-	}
-	return { password: decrypted };
-}
-
-/** A resource view as n8n output: plain JSON. */
-function viewOutput(view: ResourceView): JsonObject {
-	return view as unknown as JsonObject;
-}
-
 /**
- * Encrypts a secret for every user who has access to the resource, directly or through a
- * group: Passbolt rejects a secret update that does not carry one entry per user.
- *
- * @throws `NodeOperationError` if one of these users has no GPG public key.
- */
-async function encryptForUsersWithAccess(
-	this: IExecuteFunctions,
-	resourceId: string,
-	plaintext: string,
-	ctx: PassboltContext,
-): Promise<Array<{ user_id: string; data: string }>> {
-	const users = (await passboltApiRequestAllItems.call(
-		this,
-		HttpMethod.GET,
-		PASSBOLT_API.USERS,
-		undefined,
-		{ 'filter[has-access]': resourceId, ...PASSBOLT_CONTAIN.gpgkey },
-		ctx,
-	)) as PassboltUser[];
-
-	return Promise.all(
-		users.map(async (user) => {
-			if (user.id === ctx.userId) {
-				return { user_id: user.id, data: await encryptSecretForSelfWithCtx(plaintext, ctx) };
-			}
-			if (!user.gpgkey?.armored_key) {
-				throw new NodeOperationError(this.getNode(), `User ${user.id} has no GPG public key`);
-			}
-			return {
-				user_id: user.id,
-				data: await encryptSecretForUserWithCtx(plaintext, user.gpgkey.armored_key, ctx),
-			};
-		}),
-	);
-}
-
-/**
- * Updates an existing Passbolt resource.
- *
- * When `password` or `description` is provided, decrypts the current secret to keep
- * the field that does not change, re-encrypts the secret for every user who has
- * access, and includes the secrets in the PUT body.
+ * Updates a password with the SDK: only the fields given change. A new password or
+ * description is encrypted again for every user who has access. Outputs the view.
  */
 export async function resourceUpdate(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-	const ctx = await getCredentialsAndPrivateKey(this);
 	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
 	const updateFields = this.getNodeParameter(Param.UPDATE_FIELDS, i) as {
 		name?: string;
@@ -185,43 +117,17 @@ export async function resourceUpdate(this: IExecuteFunctions, i: number): Promis
 		username?: string;
 	};
 
-	const body: Record<string, unknown> = {};
-	if (updateFields.name) body.name = updateFields.name;
-	if (updateFields.uri) body.uri = updateFields.uri;
-	if (updateFields.username) body.username = updateFields.username;
+	const changes: ResourceChanges = {};
+	if (updateFields.name) changes.name = updateFields.name;
+	if (updateFields.username !== undefined) changes.username = updateFields.username;
+	if (updateFields.uri !== undefined) changes.uris = updateFields.uri ? [updateFields.uri] : [];
+	if (updateFields.description !== undefined) changes.description = updateFields.description;
+	if (updateFields.password) changes.password = updateFields.password;
 
-	// The description of a `password-and-description` resource lives in its encrypted secret.
-	if (updateFields.password || updateFields.description !== undefined) {
-		const existing = (await passboltApiRequest.call(
-			this,
-			HttpMethod.GET,
-			PASSBOLT_API.RESOURCE(resourceId),
-			undefined,
-			PASSBOLT_CONTAIN.secret,
-			ctx,
-		)) as PassboltResource;
-		const currentData = existing.secrets?.[0]?.data;
-		if (!currentData) {
-			throw new NodeOperationError(this.getNode(), 'Resource has no secret data', { itemIndex: i });
-		}
-		const current = parseSecret(await decryptSecretWithCtx(currentData, ctx));
-
-		const secretPayload = JSON.stringify({
-			password: updateFields.password || current.password,
-			description: updateFields.description ?? current.description ?? '',
-		});
-
-		body.secrets = await encryptForUsersWithAccess.call(this, resourceId, secretPayload, ctx);
-	}
-
-	return passboltApiRequest.call(
-		this,
-		HttpMethod.PUT,
-		PASSBOLT_API.RESOURCE(resourceId),
-		body,
-		undefined,
-		ctx,
-	);
+	return withSession(this, async (session) => {
+		await session.updateResource(resourceId, changes);
+		return viewOutput(await session.getResourceView(resourceId));
+	});
 }
 
 /** Moves a resource into a folder, or to the root when no folder is chosen. */

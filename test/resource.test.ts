@@ -129,60 +129,26 @@ describe('create a password', () => {
 });
 
 describe('update a password', () => {
-	it('encrypts the new secret for every user who has access', async () => {
-		const passbolt = await withResources();
-		const betty = await generateKey('betty');
-		passbolt
-			.on('GET', '/users.json', () => [
-				{ id: passbolt.userId, gpgkey: { armored_key: passbolt.user.armoredPublic } },
-				{ id: 'betty', gpgkey: { armored_key: betty.armoredPublic } },
-			])
-			.on('PUT', `/resources/${R1}.json`, (req) => req.body);
-		const context = executeContext(passbolt, {
+	it('sends only the fields given, and outputs the view', async () => {
+		const session = fakeSession();
+		session.getResourceView.mockResolvedValue({ id: R1, password: 'new-pass' });
+		const context = paramsContext({
 			resourceId: R1,
-			updateFields: { password: 'new-pass', description: 'rotated' },
+			updateFields: { password: 'new-pass', description: '', uri: 'https://x.test' },
 		});
-		await resourceUpdate.call(context, 0);
 
-		const usersCall = passbolt.calls.find((c) => c.url.endsWith('/users.json'));
-		expect(usersCall?.qs).toMatchObject({ 'filter[has-access]': R1, 'contain[gpgkey]': 1 });
-		const { secrets } = passbolt.calls.at(-1)?.body as {
-			secrets: Array<{ user_id: string; data: string }>;
-		};
-		expect(secrets.map((s) => s.user_id)).toEqual([passbolt.userId, 'betty']);
-		const expected = { password: 'new-pass', description: 'rotated' };
-		expect(JSON.parse(await decryptWith(secrets[0]!.data, passbolt.user))).toEqual(expected);
-		expect(JSON.parse(await decryptWith(secrets[1]!.data, betty))).toEqual(expected);
-	});
-
-	it('keeps the description when only the password changes, and the reverse', async () => {
-		const passbolt: FakePassbolt = await withResources();
-		passbolt
-			.on('GET', '/users.json', () => [
-				{ id: passbolt.userId, gpgkey: { armored_key: passbolt.user.armoredPublic } },
-			])
-			.on('PUT', `/resources/${R1}.json`, (req) => req.body);
-		const secretSent = async (updateFields: object) => {
-			await resourceUpdate.call(executeContext(passbolt, { resourceId: R1, updateFields }), 0);
-			const { secrets } = passbolt.calls.at(-1)?.body as { secrets: Array<{ data: string }> };
-			return JSON.parse(await decryptWith(secrets[0]!.data, passbolt.user));
-		};
-
-		expect(await secretSent({ password: 'p2' })).toEqual({ password: 'p2', description: 'notes' });
-		expect(await secretSent({ description: 'd2' })).toEqual({
-			password: 'gh-pass',
-			description: 'd2',
+		expect(await resourceUpdate.call(context, 0)).toEqual({ id: R1, password: 'new-pass' });
+		expect(session.updateResource).toHaveBeenCalledWith(R1, {
+			password: 'new-pass',
+			description: '',
+			uris: ['https://x.test'],
 		});
 	});
 
-	it('only sends the metadata when the password does not change', async () => {
-		const passbolt = (await withResources()).on('PUT', `/resources/${R1}.json`, (req) => req.body);
-		const context = executeContext(passbolt, {
-			resourceId: R1,
-			updateFields: { name: 'GitHub 2' },
-		});
-
-		expect(await resourceUpdate.call(context, 0)).toEqual({ name: 'GitHub 2' });
+	it('changes the name alone', async () => {
+		const session = fakeSession();
+		await resourceUpdate.call(paramsContext({ resourceId: R1, updateFields: { name: 'New' } }), 0);
+		expect(session.updateResource).toHaveBeenCalledWith(R1, { name: 'New' });
 	});
 });
 

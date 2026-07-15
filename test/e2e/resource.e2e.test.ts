@@ -74,10 +74,15 @@ describe.runIf(e2e)('passwords', () => {
 			resource: 'resource',
 			operation: 'update',
 			resourceId,
-			updateFields: { password: 'second-pass' },
+			updateFields: { password: 'second-pass', username: 'admin' },
 		});
 		const [updated] = await run({ resource: 'resource', operation: 'get', resourceId });
-		expect(updated).toMatchObject({ password: 'second-pass', description: 'notes' });
+		expect(updated).toMatchObject({
+			name,
+			username: 'admin',
+			password: 'second-pass',
+			description: 'notes',
+		});
 
 		const [moved] = await run({
 			resource: 'resource',
