@@ -10,35 +10,9 @@ import {
 	resourceMove,
 	resourceUpdate,
 } from '../nodes/Passbolt/handlers/resource.handlers';
-import { executeContext } from './context';
 import { fakeSession, paramsContext } from './fakeSession';
-import { decryptWith, encryptFor, FakePassbolt, generateKey } from './fakePassbolt';
 
 const R1 = '11111111-1111-4111-8111-111111111111';
-const R2 = '22222222-2222-4222-8222-222222222222';
-
-async function withResources(): Promise<FakePassbolt> {
-	const passbolt = await FakePassbolt.create();
-	const secret = (password: string) =>
-		encryptFor(JSON.stringify({ password, description: 'notes' }), passbolt.user.armoredPublic);
-	const resources = [
-		{ id: R1, name: 'GitHub', secrets: [{ data: await secret('gh-pass') }] },
-		{ id: R2, name: 'Broken', secrets: [{ data: 'not a pgp message' }] },
-	];
-	return passbolt
-		.on('GET', `/resources/${R1}.json`, () => structuredClone(resources[0]))
-		.on('GET', '/resources.json', (req) => {
-			const qs = req.qs as Record<string, unknown>;
-			const ids = qs['filter[has-id]'] as string[] | undefined;
-			const listed = structuredClone(resources).filter((r) => !ids || ids.includes(r.id));
-			// Like Passbolt: no secrets without contain[secret], nor on a paginated request.
-			const withSecrets = qs['contain[secret]'] && qs.limit === undefined;
-			return listed.map((r) => (withSecrets ? r : { ...r, secrets: [] }));
-		})
-		.on('GET', '/resource-types.json', () => [{ id: 'type-pd', slug: 'password-and-description' }])
-		.on('POST', '/resources.json', (req) => ({ id: 'new', ...(req.body as object) }))
-		.on('DELETE', `/resources/${R1}.json`, () => null);
-}
 
 describe('get a password', () => {
 	it('outputs the resource view of the SDK, metadata and secret decrypted', async () => {
@@ -154,23 +128,24 @@ describe('update a password', () => {
 
 describe('move a password', () => {
 	it('moves it into a folder, or to the root', async () => {
-		const passbolt = (await withResources()).on('PUT', `/move/resource/${R1}.json`, () => null);
+		const session = fakeSession();
+		session.getResourceView.mockResolvedValue({ id: R1 });
 		const move = (destinationFolderId: string) =>
-			resourceMove.call(executeContext(passbolt, { resourceId: R1, destinationFolderId }), 0);
+			resourceMove.call(paramsContext({ resourceId: R1, destinationFolderId }), 0);
 
-		expect(await move('f1')).toMatchObject({ id: R1 });
-		expect(passbolt.calls.at(-2)?.body).toEqual({ folder_parent_id: 'f1' });
+		expect(await move('f1')).toEqual({ id: R1 });
+		expect(session.moveResource).toHaveBeenLastCalledWith(R1, 'f1');
 		await move('');
-		expect(passbolt.calls.at(-2)?.body).toEqual({ folder_parent_id: null });
+		expect(session.moveResource).toHaveBeenLastCalledWith(R1, null);
 	});
 });
 
 describe('delete a password', () => {
 	it('deletes it', async () => {
-		const passbolt = await withResources();
-		const result = await resourceDelete.call(executeContext(passbolt, { resourceId: R1 }), 0);
-
-		expect(result).toEqual({ deleted: true });
-		expect(passbolt.paths('DELETE')).toEqual([`/resources/${R1}.json`]);
+		const session = fakeSession();
+		expect(await resourceDelete.call(paramsContext({ resourceId: R1 }), 0)).toEqual({
+			deleted: true,
+		});
+		expect(session.deleteResource).toHaveBeenCalledWith(R1);
 	});
 });

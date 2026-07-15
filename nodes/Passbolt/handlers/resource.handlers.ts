@@ -1,7 +1,6 @@
 import type { IExecuteFunctions, JsonObject } from 'n8n-workflow';
 
-import { passboltApiRequest } from '../GenericFunctions';
-import { DELETE_SUCCESS, PASSBOLT_API, HttpMethod } from '../constants';
+import { DELETE_SUCCESS } from '../constants';
 import { getId, Param } from './utils';
 import type { NewResource, ResourceChanges, ResourceView } from '../sdk';
 import { withSession } from '../session';
@@ -39,10 +38,10 @@ export async function resourceCreate(this: IExecuteFunctions, i: number): Promis
 	});
 }
 
-/** Deletes a Passbolt resource by ID. */
+/** Deletes a password. */
 export async function resourceDelete(this: IExecuteFunctions, i: number): Promise<JsonObject> {
 	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
-	await passboltApiRequest.call(this, HttpMethod.DELETE, PASSBOLT_API.RESOURCE(resourceId));
+	await withSession(this, async (session) => session.deleteResource(resourceId));
 	return DELETE_SUCCESS;
 }
 
@@ -130,12 +129,12 @@ export async function resourceUpdate(this: IExecuteFunctions, i: number): Promis
 	});
 }
 
-/** Moves a resource into a folder, or to the root when no folder is chosen. */
+/** Moves a password into a folder, or to the root when no folder is chosen. */
 export async function resourceMove(this: IExecuteFunctions, i: number): Promise<JsonObject> {
 	const resourceId = getId.call(this, Param.RESOURCE_ID, i);
 	const folderId = this.getNodeParameter(Param.DESTINATION_FOLDER_ID, i, '') as string;
-	await passboltApiRequest.call(this, HttpMethod.PUT, PASSBOLT_API.MOVE_RESOURCE(resourceId), {
-		folder_parent_id: folderId || null,
+	return withSession(this, async (session) => {
+		await session.moveResource(resourceId, folderId || null);
+		return viewOutput(await session.getResourceView(resourceId));
 	});
-	return passboltApiRequest.call(this, HttpMethod.GET, PASSBOLT_API.RESOURCE(resourceId));
 }
