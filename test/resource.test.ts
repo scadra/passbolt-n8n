@@ -44,12 +44,17 @@ describe('list passwords', () => {
 		return session;
 	}
 
-	it('decrypts names and secrets, and searches the decrypted names', async () => {
+	it('searches the decrypted names, then decrypts the secrets of what it returns', async () => {
 		const session = withViews();
-		const context = paramsContext({ returnAll: true, filters: { search: 'git' } });
+		session.getResourceView.mockImplementation(async (id: string) => ({ id, password: 'p' }));
+		const context = paramsContext({ returnAll: false, limit: 2, filters: { search: 'git' } });
 
-		expect(ids(await resourceGetAll.call(context, 0))).toEqual(['r1', 'r2', 'r3']);
-		expect(session.listResourceViews).toHaveBeenCalledWith('git', true);
+		expect(await resourceGetAll.call(context, 0)).toEqual([
+			{ id: 'r1', password: 'p' },
+			{ id: 'r2', password: 'p' },
+		]);
+		expect(session.listResourceViews).toHaveBeenCalledWith('git', false);
+		expect(session.getResourceView).toHaveBeenCalledTimes(2);
 	});
 
 	it('skips the secrets when asked, and stops at the limit', async () => {
@@ -62,7 +67,7 @@ describe('list passwords', () => {
 		});
 
 		expect(ids(await resourceGetAll.call(context, 0))).toEqual(['r1', 'r2']);
-		expect(session.listResourceViews).toHaveBeenCalledWith(undefined, false);
+		expect(session.getResourceView).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -74,7 +79,7 @@ describe('list passwords', () => {
 		[{ 'filter[has-parent]': 'f1', 'filter[is-owned-by-me]': true }, ['r1']],
 	])('filters %j', async (filters, expected) => {
 		withViews();
-		const context = paramsContext({ returnAll: true, filters });
+		const context = paramsContext({ returnAll: true, decryptSecrets: false, filters });
 		expect(ids(await resourceGetAll.call(context, 0))).toEqual(expected);
 	});
 });

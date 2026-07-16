@@ -66,18 +66,23 @@ interface ResourceFilters {
 	'filter[is-shared-with-me]'?: boolean;
 }
 
+/** Secrets decrypted at once by Get Many. */
+const SECRETS_IN_PARALLEL = 10;
+
 /**
- * Lists passwords with the SDK, their v5 metadata decrypted, and their secrets unless
- * Decrypt Secrets is off. The SDK searches the decrypted names; the other filters are
- * applied here, with the IDs of the favorite or owned resources when they are asked for.
+ * Lists passwords with the SDK, their v5 metadata decrypted. The SDK searches the
+ * decrypted names; the other filters and the limit apply here, with the IDs of the
+ * favorite or owned resources when they are asked for. Secrets are decrypted last, only
+ * for the passwords returned: decrypting every secret of a large vault takes minutes.
  */
 export async function resourceGetAll(this: IExecuteFunctions, i: number): Promise<JsonObject[]> {
 	const returnAll = this.getNodeParameter(Param.RETURN_ALL, i);
 	const decryptSecrets = this.getNodeParameter(Param.DECRYPT_SECRETS, i, true) as boolean;
 	const filters = this.getNodeParameter(Param.FILTERS, i, {}) as ResourceFilters;
+	const limit = returnAll ? Infinity : this.getNodeParameter(Param.LIMIT, i);
 
-	const views = await withSession(this, async (session) => {
-		let list = await session.listResourceViews(filters.search || undefined, decryptSecrets);
+	return withSession(this, async (session) => {
+		let list = await session.listResourceViews(filters.search || undefined, false);
 
 		const folderId = filters['filter[has-parent]'];
 		if (folderId) list = list.filter((view) => view.folder_parent_id === folderId);
@@ -95,11 +100,21 @@ export async function resourceGetAll(this: IExecuteFunctions, i: number): Promis
 			if (owned) list = list.filter((view) => ids.has(view.id));
 			if (sharedWithMe) list = list.filter((view) => !ids.has(view.id));
 		}
-		return list;
-	});
 
-	const limited = returnAll ? views : views.slice(0, this.getNodeParameter(Param.LIMIT, i));
-	return limited.map(viewOutput);
+		list = list.slice(0, limit);
+		if (!decryptSecrets) return list.map(viewOutput);
+
+		const withSecrets: JsonObject[] = [];
+		for (let start = 0; start < list.length; start += SECRETS_IN_PARALLEL) {
+			const batch = list.slice(start, start + SECRETS_IN_PARALLEL);
+			withSecrets.push(
+				...(await Promise.all(
+					batch.map(async (view) => viewOutput(await session.getResourceView(view.id))),
+				)),
+			);
+		}
+		return withSecrets;
+	});
 }
 
 /**

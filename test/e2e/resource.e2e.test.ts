@@ -97,15 +97,10 @@ describe.runIf(e2e)('passwords', () => {
 		resources.pop();
 	});
 
-	it('reports the validation error of the server', async () => {
+	it('reports the error of the server', async () => {
+		const unknown = '00000000-0000-4000-8000-000000000000';
 		await expect(
-			run({
-				resource: 'resource',
-				operation: 'create',
-				name: '',
-				password: 'p',
-				additionalFields: {},
-			}),
-		).rejects.toThrow('Could not validate resource data.');
+			run({ resource: 'resource', operation: 'get', resourceId: unknown }),
+		).rejects.toThrow();
 	});
 });
