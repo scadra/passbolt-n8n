@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- The node runs on the Passbolt SDK (`@switch-case/passbolt-sdk`) and is now AGPL-3.0.
+- Passwords: Get, Get Many, Create, Update, Move and Delete go through the SDK. Passbolt 5
+  metadata is decrypted and every resource type is read. The output is the resource view of
+  the SDK (`name`, `username`, `uris`, `description`, `password`, `secret`…) instead of
+  `secret_clear`.
+- Get Many: the **Shared with Group** filter is gone; **Name Contains** is new.
+
+### Added
+- MFA with a TOTP secret, and an optional pinned server key fingerprint, in the credential.
+
 ## [0.2.0] - 2026-04-10
 
 ### Added
