@@ -106,17 +106,17 @@ async function getSession(
  * has ended the session meanwhile, logs in again and runs it once more.
  */
 export async function withSession<T>(
-	this: SessionFunctions,
+	ef: SessionFunctions,
 	operation: (session: PassboltSession) => Promise<T>,
 ): Promise<T> {
-	const credentials = await this.getCredentials<PassboltApiCredentials>('passboltApi');
-	const { key, session } = await getSession(this, credentials);
+	const credentials = await ef.getCredentials<PassboltApiCredentials>('passboltApi');
+	const { key, session } = await getSession(ef, credentials);
 	try {
 		return await operation(session);
 	} catch (error) {
 		if (!isAuthenticationError(error)) throw error;
 		sessions.delete(key);
-		const fresh = await getSession(this, credentials);
+		const fresh = await getSession(ef, credentials);
 		return operation(fresh.session);
 	}
 }

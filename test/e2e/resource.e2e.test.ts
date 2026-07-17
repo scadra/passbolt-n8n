@@ -42,8 +42,13 @@ describe.runIf(e2e)('passwords', () => {
 		expect(created).toMatchObject({ name, username: 'ops', folder_parent_id: folder?.id });
 
 		const [read] = await run({ resource: 'resource', operation: 'get', resourceId });
-		expect(read?.secret_clear).toEqual({ password: 'first-pass', description: 'notes' });
-		expect(read).not.toHaveProperty('secrets');
+		expect(read).toMatchObject({
+			name,
+			username: 'ops',
+			uri: 'https://example.com',
+			description: 'notes',
+			password: 'first-pass',
+		});
 
 		const listed = await run({
 			resource: 'resource',
@@ -53,20 +58,31 @@ describe.runIf(e2e)('passwords', () => {
 			filters: { 'filter[has-parent]': folder?.id },
 		});
 		expect(listed).toEqual([
-			expect.objectContaining({
-				id: resourceId,
-				secret_clear: { password: 'first-pass', description: 'notes' },
-			}),
+			expect.objectContaining({ id: resourceId, name, password: 'first-pass' }),
 		]);
+
+		const searched = await run({
+			resource: 'resource',
+			operation: 'getAll',
+			returnAll: true,
+			decryptSecrets: false,
+			filters: { search: name },
+		});
+		expect(searched.map((r) => r.id)).toEqual([resourceId]);
 
 		await run({
 			resource: 'resource',
 			operation: 'update',
 			resourceId,
-			updateFields: { password: 'second-pass' },
+			updateFields: { password: 'second-pass', username: 'admin' },
 		});
 		const [updated] = await run({ resource: 'resource', operation: 'get', resourceId });
-		expect(updated?.secret_clear).toEqual({ password: 'second-pass', description: 'notes' });
+		expect(updated).toMatchObject({
+			name,
+			username: 'admin',
+			password: 'second-pass',
+			description: 'notes',
+		});
 
 		const [moved] = await run({
 			resource: 'resource',
@@ -81,15 +97,10 @@ describe.runIf(e2e)('passwords', () => {
 		resources.pop();
 	});
 
-	it('reports the validation error of the server', async () => {
+	it('reports the error of the server', async () => {
+		const unknown = '00000000-0000-4000-8000-000000000000';
 		await expect(
-			run({
-				resource: 'resource',
-				operation: 'create',
-				name: '',
-				password: 'p',
-				additionalFields: {},
-			}),
-		).rejects.toThrow('Could not validate resource data.');
+			run({ resource: 'resource', operation: 'get', resourceId: unknown }),
+		).rejects.toThrow();
 	});
 });

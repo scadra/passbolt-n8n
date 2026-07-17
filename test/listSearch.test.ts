@@ -1,5 +1,7 @@
 import type { ILoadOptionsFunctions } from 'n8n-workflow';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../nodes/Passbolt/session', () => ({ withSession: vi.fn() }));
 
 import {
 	searchFolders,
@@ -10,10 +12,11 @@ import {
 import { getFolders } from '../nodes/Passbolt/methods/loadOptions';
 import { executeContext } from './context';
 import { FakePassbolt } from './fakePassbolt';
+import { fakeSession } from './fakeSession';
 
 /** List searches get the same credentials and HTTP helper as an execution. */
-function loadOptionsContext(passbolt: FakePassbolt): ILoadOptionsFunctions {
-	return executeContext(passbolt, {}) as unknown as ILoadOptionsFunctions;
+function loadOptionsContext(passbolt?: FakePassbolt): ILoadOptionsFunctions {
+	return (passbolt ? executeContext(passbolt, {}) : {}) as unknown as ILoadOptionsFunctions;
 }
 
 describe('searchFolders', () => {
@@ -45,46 +48,31 @@ describe('getFolders', () => {
 });
 
 describe('searchResources', () => {
-	const resources = Array.from({ length: 250 }, (_, n) => ({ id: `r${n}`, name: `Password ${n}` }));
+	const views = Array.from({ length: 250 }, (_, n) => ({ id: `r${n}`, name: `Password ${n}` }));
 
-	async function withResources() {
-		return (await FakePassbolt.create()).on('GET', '/resources.json', (req) => {
-			const { page, limit } = req.qs as { page: number; limit: number };
-			return resources.slice((page - 1) * limit, page * limit);
-		});
-	}
-
-	it('filters the names itself and returns the next page to read', async () => {
-		const passbolt = await withResources();
-		const first = await searchResources.call(loadOptionsContext(passbolt));
+	it('searches the decrypted names, 100 at a time', async () => {
+		const session = fakeSession();
+		session.listResourceViews.mockResolvedValue([...views, { id: 'x', name: '', error: 'bad' }]);
+		const first = await searchResources.call(loadOptionsContext(), 'password');
 		expect(first.results).toHaveLength(100);
-		expect(first.paginationToken).toBe('2');
+		expect(first.paginationToken).toBe('100');
 
-		const last = await searchResources.call(loadOptionsContext(passbolt), undefined, '3');
+		const last = await searchResources.call(loadOptionsContext(), 'password', '200');
 		expect(last.results).toHaveLength(50);
 		expect(last.paginationToken).toBeUndefined();
+
+		const broken = await searchResources.call(loadOptionsContext(), 'decrypted');
+		expect(broken.results).toEqual([{ name: 'x (cannot be decrypted)', value: 'x' }]);
 	});
 
-	it('lists encrypted names by ID and stops after ten pages', async () => {
-		const encrypted = Array.from({ length: 1500 }, (_, n) => ({ id: `id-${n}`, metadata: 'pgp' }));
-		const passbolt = (await FakePassbolt.create()).on('GET', '/resources.json', (req) => {
-			const { page, limit } = req.qs as { page: number; limit: number };
-			return encrypted.slice((page - 1) * limit, page * limit);
-		});
-		const result = await searchResources.call(loadOptionsContext(passbolt), 'id-12');
+	it('decrypts the list once a minute at most', async () => {
+		const session = fakeSession();
+		session.listResourceViews.mockResolvedValue(views);
+		await searchResources.call(loadOptionsContext(), 'a');
+		await searchResources.call(loadOptionsContext(), 'ab');
 
-		expect(result.results[0]).toEqual({ name: 'id-12 (encrypted name)', value: 'id-12' });
-		expect(result.paginationToken).toBe('11');
-		expect(passbolt.paths().filter((p) => p === '/resources.json')).toHaveLength(10);
-	});
-
-	it('reads further pages until enough names match', async () => {
-		const passbolt = await withResources();
-		const result = await searchResources.call(loadOptionsContext(passbolt), 'password 2');
-
-		// "Password 2", "Password 20"-"29" and "Password 200"-"249" are spread over three pages.
-		expect(result.results).toHaveLength(61);
-		expect(result.paginationToken).toBeUndefined();
+		expect(session.listResourceViews).toHaveBeenCalledTimes(1);
+		expect(session.listResourceViews).toHaveBeenCalledWith(undefined, false);
 	});
 });
 

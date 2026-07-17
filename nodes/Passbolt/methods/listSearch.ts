@@ -2,6 +2,8 @@ import type { ILoadOptionsFunctions, INodeListSearchResult } from 'n8n-workflow'
 
 import { passboltApiRequest, passboltApiRequestAllItems } from '../GenericFunctions';
 import { HttpMethod, PASSBOLT_API } from '../constants';
+import type { PassboltSession, ResourceView } from '../sdk';
+import { withSession } from '../session';
 
 interface Named {
 	id: string;
@@ -82,44 +84,41 @@ export async function searchGroups(
 }
 
 const RESOURCE_PAGE = 100;
-const RESOURCE_RESULTS = 50;
-/** Pages read per call at most, so a search that matches nothing still answers quickly. */
-const RESOURCE_PAGES_PER_CALL = 10;
+/** How long the picker reuses the decrypted list: decrypting thousands of names takes seconds. */
+const VIEWS_TTL_MS = 60_000;
+const viewsCache = new WeakMap<PassboltSession, { at: number; views: Promise<ResourceView[]> }>();
+
+function cachedViews(session: PassboltSession): Promise<ResourceView[]> {
+	const cached = viewsCache.get(session);
+	if (cached && Date.now() - cached.at < VIEWS_TTL_MS) return cached.views;
+	const views = session.listResourceViews(undefined, false);
+	viewsCache.set(session, { at: Date.now(), views });
+	views.catch(() => viewsCache.delete(session));
+	return views;
+}
 
 /**
- * Passwords whose name or ID contains the filter. Passbolt cannot search resources (names
- * may be encrypted metadata), so pages are read and filtered here until enough match; the
- * pagination token is the next page to read. On Passbolt 5 the name of a resource is
- * encrypted in its metadata: it is listed by ID until the node can decrypt metadata.
+ * Passwords whose decrypted name or ID contains the filter, sorted by name, 100 at a
+ * time; the pagination token is the offset of the next ones.
  */
 export async function searchResources(
 	this: ILoadOptionsFunctions,
 	filter?: string,
 	paginationToken?: string,
 ): Promise<INodeListSearchResult> {
+	const views = await withSession(this, cachedViews);
 	const needle = filter?.toLowerCase() ?? '';
-	const results: Array<{ name: string; value: string }> = [];
-	let page = Number(paginationToken ?? 1);
-	const lastPage = page + RESOURCE_PAGES_PER_CALL - 1;
-	let more = true;
-
-	while (more && results.length < RESOURCE_RESULTS && page <= lastPage) {
-		const resources = (await passboltApiRequest.call(
-			this,
-			HttpMethod.GET,
-			PASSBOLT_API.RESOURCES,
-			undefined,
-			{ page, limit: RESOURCE_PAGE },
-		)) as unknown as Named[];
-		for (const resource of resources) {
-			const name = resource.name ?? `${resource.id} (encrypted name)`;
-			if (`${name} ${resource.id}`.toLowerCase().includes(needle)) {
-				results.push({ name, value: resource.id });
-			}
-		}
-		more = resources.length === RESOURCE_PAGE;
-		page++;
-	}
-
-	return { results, paginationToken: more ? String(page) : undefined };
+	const matches = views
+		.map((view) => ({
+			name: view.name || `${view.id} (${view.error ? 'cannot be decrypted' : 'no name'})`,
+			value: view.id,
+		}))
+		.filter((item) => `${item.name} ${item.value}`.toLowerCase().includes(needle))
+		.sort(byName);
+	const start = Number(paginationToken ?? 0);
+	const next = start + RESOURCE_PAGE;
+	return {
+		results: matches.slice(start, next),
+		paginationToken: next < matches.length ? String(next) : undefined,
+	};
 }

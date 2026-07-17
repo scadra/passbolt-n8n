@@ -39,8 +39,8 @@ describe('withSession', () => {
 
 	it('logs in once per credential, with a clean URL and key', async () => {
 		login.mockResolvedValue(fakeSession('s1'));
-		await withSession.call(context(), async () => null);
-		await withSession.call(context(), async () => null);
+		await withSession(context(), async () => null);
+		await withSession(context(), async () => null);
 
 		expect(login).toHaveBeenCalledTimes(1);
 		expect(login).toHaveBeenCalledWith('https://passbolt.test', 'KEY\nLINE', 'pass', {});
@@ -48,8 +48,8 @@ describe('withSession', () => {
 
 	it('does not share a session with another passphrase', async () => {
 		login.mockResolvedValueOnce(fakeSession('s1')).mockResolvedValueOnce(fakeSession('s2'));
-		await withSession.call(context('pass'), async () => null);
-		const other = await withSession.call(context('other'), async (s) => nameOf(s));
+		await withSession(context('pass'), async () => null);
+		const other = await withSession(context('other'), async (s) => nameOf(s));
 
 		expect(other).toBe('s2');
 	});
@@ -59,10 +59,10 @@ describe('withSession', () => {
 		login
 			.mockResolvedValueOnce(fakeSession('old', false))
 			.mockResolvedValueOnce(fakeSession('new'));
-		await withSession.call(context(), async () => null);
+		await withSession(context(), async () => null);
 		vi.setSystemTime(Date.now() + 5 * 60 * 1000);
 
-		expect(await withSession.call(context(), async (s) => nameOf(s))).toBe('new');
+		expect(await withSession(context(), async (s) => nameOf(s))).toBe('new');
 	});
 
 	it('retries once on an authentication error', async () => {
@@ -72,7 +72,7 @@ describe('withSession', () => {
 			return nameOf(session);
 		});
 
-		expect(await withSession.call(context(), operation)).toBe('new');
+		expect(await withSession(context(), operation)).toBe('new');
 		expect(operation).toHaveBeenCalledTimes(2);
 	});
 
@@ -80,9 +80,9 @@ describe('withSession', () => {
 		login
 			.mockRejectedValueOnce(new Error('wrong passphrase'))
 			.mockResolvedValueOnce(fakeSession('s'));
-		await expect(withSession.call(context(), async () => null)).rejects.toThrow('wrong passphrase');
+		await expect(withSession(context(), async () => null)).rejects.toThrow('wrong passphrase');
 		await expect(
-			withSession.call(context(), async () => {
+			withSession(context(), async () => {
 				throw new Error('API error (400): Could not validate');
 			}),
 		).rejects.toThrow('400');

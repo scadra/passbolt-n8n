@@ -70,11 +70,11 @@ gpg --armor --export-secret-keys your@email.com
 ## Supported Operations
 
 ### Resource (Password)
-- **Create** — Create a new password entry (auto-encrypted)
-- **Get** — Retrieve a password entry (auto-decrypted)
-- **Get Many** — List password entries, with their secrets decrypted (turn off
-  **Decrypt Secrets** to list faster). Filters: folder, favorite, owned by me, shared with me,
-  shared with a group
+- **Create** — Create a password, of the type your server creates by default
+- **Get** — Retrieve a password: name, username, URIs, description, password and the whole
+  decrypted secret, for every type (Passbolt 4 and 5)
+- **Get Many** — List passwords, with their secrets decrypted (turn off **Decrypt Secrets**
+  to list faster). Filters: name contains, folder, favorite, owned by me, shared with me
 - **Move** — Move a password entry into a folder, or to the root
 - **Update** — Update a password entry (re-encrypted for everyone who has access)
 - **Delete** — Delete a password entry
@@ -109,16 +109,14 @@ Every ID field is a picker: choose **From List** (searchable), paste a link copi
 the Passbolt web app (**By URL**, e.g. `https://passbolt.example.com/app/passwords/view/<id>`),
 or give the **ID**, possibly from an expression.
 
-> **Passbolt 5:** names of passwords are encrypted in their metadata. Until the node
-> decrypts metadata, the password list shows their IDs (`<id> (encrypted name)`).
+Passwords are listed by their decrypted names, Passbolt 5 metadata included.
 
 ## Limitations
 
 - **MFA**: only TOTP (authenticator app) is supported, not Duo or Yubikey.
-- **Passbolt 5 metadata**: names, usernames and URIs of v5 passwords are encrypted. The node
-  does not decrypt them yet: they come out encrypted, and the password list shows IDs.
-  **Create** makes `password-and-description` (v4) passwords, which a Passbolt 5 server
-  may refuse when v4 types are disabled.
+- **Network settings**: the Passbolt SDK uses Node's `fetch`, so n8n's proxy settings and
+  "Ignore SSL Issues" do not apply to passwords. For a self-signed certificate, give n8n the
+  CA with `NODE_EXTRA_CA_CERTS`.
 - **Self-hosted only**: the node bundles `openpgp`, so it cannot be verified for n8n Cloud.
 
 ## How It Works

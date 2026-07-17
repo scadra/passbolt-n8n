@@ -30,6 +30,7 @@ describe.runIf(e2e)('utility', () => {
 			operation: 'decrypt',
 			encryptedData: secret.data,
 		});
-		expect(decrypted).toEqual({ password: 'to-decrypt', description: '' });
+		// A v5 secret also names its type (`object_type`).
+		expect(decrypted).toMatchObject({ password: 'to-decrypt' });
 	});
 });
