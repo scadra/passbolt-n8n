@@ -48,10 +48,10 @@ describe.runIf(e2e)('share', () => {
 				permissionType,
 			});
 
-		expect((await share(1))[0]).toMatchObject({ shared: true, secrets_added: 1 });
+		expect((await share(1))[0]).toMatchObject({ shared: true, type: 1 });
 		expect((await permissionsOf(resourceId))[userId as string]).toBe('read');
 
-		expect((await share(7))[0]).toMatchObject({ secrets_added: 0 });
+		expect((await share(7))[0]).toMatchObject({ type: 7 });
 		expect((await permissionsOf(resourceId))[userId as string]).toBe('update');
 
 		const [unshared] = await run({
@@ -75,7 +75,7 @@ describe.runIf(e2e)('share', () => {
 			shareGroupId: groupId,
 			permissionType: 1,
 		});
-		expect(shared?.secrets_added).toBeGreaterThan(0);
+		expect(shared).toMatchObject({ shared: true, aro: 'Group' });
 		expect((await permissionsOf(resourceId))[groupId as string]).toBe('read');
 	});
 
@@ -105,7 +105,7 @@ describe.runIf(e2e)('share', () => {
 			permissionType: 1,
 			includeContent: true,
 		});
-		expect(shared).toMatchObject({ folders_shared: 2, resources_shared: 1, secrets_added: 1 });
+		expect(shared).toMatchObject({ shared: true, include_content: true });
 		expect((await permissionsOf(nested))[userId as string]).toBe('read');
 	});
 });

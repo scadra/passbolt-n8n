@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format follows
   the SDK (`name`, `username`, `uris`, `description`, `password`, `secret`…) instead of
   `secret_clear`.
 - Get Many: the **Shared with Group** filter is gone; **Name Contains** is new.
+- Share goes through the SDK: it shares Passbolt 5 passwords (personal metadata moves to the
+  shared key). Its output no longer counts the secrets added and the items shared.
 
 ### Added
 - MFA with a TOTP secret, and an optional pinned server key fingerprint, in the credential.
