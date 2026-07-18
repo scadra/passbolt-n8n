@@ -1,21 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../nodes/Passbolt/session', () => ({ withSession: vi.fn() }));
 
 import { Passbolt } from '../nodes/Passbolt/Passbolt.node';
 import { executeContext } from './context';
 import { encryptFor, FakePassbolt } from './fakePassbolt';
+import { fakeSession, paramsContext } from './fakeSession';
 
 const node = new Passbolt();
 
-async function withFolders(): Promise<FakePassbolt> {
-	return (await FakePassbolt.create())
-		.on('GET', '/folders/f1.json', () => ({ id: 'f1' }))
-		.on('GET', '/folders/f2.json', () => ({ id: 'f2' }));
+function withFolders() {
+	const session = fakeSession();
+	session.getFolder.mockImplementation(async (id: string) => {
+		if (id === 'missing') throw new Error('The folder does not exist');
+		return { id };
+	});
+	return session;
 }
 
 describe('Passbolt node', () => {
 	it('runs the operation once per item and pairs the output', async () => {
-		const passbolt = await withFolders();
-		const context = executeContext(passbolt, [
+		withFolders();
+		const context = paramsContext([
 			{ resource: 'folder', operation: 'get', folderId: 'f1' },
 			{ resource: 'folder', operation: 'get', folderId: 'f2' },
 		]);
@@ -44,21 +50,18 @@ describe('Passbolt node', () => {
 	});
 
 	it('fails on an unknown operation', async () => {
-		const passbolt = await withFolders();
-		const context = executeContext(passbolt, { resource: 'folder', operation: 'share' });
+		withFolders();
+		const context = paramsContext({ resource: 'folder', operation: 'share' });
 		await expect(node.execute.call(context)).rejects.toThrow('Unsupported operation: share');
 	});
 
 	it('keeps going with Continue On Fail', async () => {
-		const passbolt = await withFolders();
-		const context = executeContext(
-			passbolt,
-			[
-				{ resource: 'folder', operation: 'get', folderId: 'missing' },
-				{ resource: 'folder', operation: 'get', folderId: 'f2' },
-			],
-			{ continueOnFail: true },
-		);
+		withFolders();
+		const context = paramsContext([
+			{ resource: 'folder', operation: 'get', folderId: 'missing' },
+			{ resource: 'folder', operation: 'get', folderId: 'f2' },
+		]);
+		context.continueOnFail = () => true;
 		const [output] = await node.execute.call(context);
 
 		expect(output?.[0]?.json.error).toBeDefined();
