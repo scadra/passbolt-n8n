@@ -37,6 +37,15 @@ describe.runIf(e2e)('users and groups', () => {
 			filters: {},
 		});
 		expect(groups.map((g) => g.id)).toContain(e2e?.shareGroupId);
+
+		const withMember = await run({
+			resource: 'group',
+			operation: 'getAll',
+			returnAll: true,
+			filters: { 'filter[has-users]': e2e?.userId },
+		});
+		expect(withMember.length).toBeGreaterThan(0);
+		expect(withMember.length).toBeLessThan(groups.length);
 	});
 });
 

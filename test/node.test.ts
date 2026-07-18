@@ -34,11 +34,9 @@ describe('Passbolt node', () => {
 	});
 
 	it('returns one item per element of a list', async () => {
-		const passbolt = (await FakePassbolt.create()).on('GET', '/users.json', () => [
-			{ id: 'u1' },
-			{ id: 'u2' },
-		]);
-		const context = executeContext(passbolt, {
+		const session = fakeSession();
+		session.listUsers.mockResolvedValue([{ id: 'u1' }, { id: 'u2' }]);
+		const context = paramsContext({
 			resource: 'user',
 			operation: 'getAll',
 			returnAll: false,
