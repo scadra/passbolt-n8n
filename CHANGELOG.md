@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format follows
 - Share goes through the SDK: it shares Passbolt 5 passwords (personal metadata moves to the
   shared key). Its output no longer counts the secrets added and the items shared.
 
+- Folders, users, groups and the pickers go through the SDK too.
+
+### Fixed
+- The folder filters listed the name search twice.
+
 ### Added
 - MFA with a TOTP secret, and an optional pinned server key fingerprint, in the credential.
 
