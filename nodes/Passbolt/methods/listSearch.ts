@@ -1,14 +1,7 @@
 import type { ILoadOptionsFunctions, INodeListSearchResult } from 'n8n-workflow';
 
-import { passboltApiRequest, passboltApiRequestAllItems } from '../GenericFunctions';
-import { HttpMethod, PASSBOLT_API } from '../constants';
 import type { PassboltSession, ResourceView } from '../sdk';
 import { withSession } from '../session';
-
-interface Named {
-	id: string;
-	name?: string | null;
-}
 
 function byName(a: { name: string }, b: { name: string }): number {
 	return a.name.localeCompare(b.name);
@@ -19,23 +12,10 @@ export async function searchFolders(
 	this: ILoadOptionsFunctions,
 	filter?: string,
 ): Promise<INodeListSearchResult> {
-	const folders = (await passboltApiRequestAllItems.call(
-		this,
-		HttpMethod.GET,
-		PASSBOLT_API.FOLDERS,
-		undefined,
-		filter ? { 'filter[search]': filter } : {},
-	)) as unknown as Named[];
+	const folders = await withSession(this, async (session) => session.listFolders(filter || null));
 	return {
-		results: folders.map((f) => ({ name: f.name ?? f.id, value: f.id })).sort(byName),
+		results: folders.map((f) => ({ name: f.name || f.id, value: f.id })).sort(byName),
 	};
-}
-
-interface User {
-	id: string;
-	username: string;
-	active?: boolean;
-	profile?: { first_name?: string; last_name?: string };
 }
 
 /** Active users whose name or email contains the filter (searched by the server). */
@@ -43,41 +23,31 @@ export async function searchUsers(
 	this: ILoadOptionsFunctions,
 	filter?: string,
 ): Promise<INodeListSearchResult> {
-	const users = (await passboltApiRequestAllItems.call(
-		this,
-		HttpMethod.GET,
-		PASSBOLT_API.USERS,
-		undefined,
-		filter ? { 'filter[search]': filter } : {},
-	)) as unknown as User[];
+	const users = await withSession(this, async (session) =>
+		session.listUsers(filter || null, null, null),
+	);
 	return {
 		results: users
 			.filter((u) => u.active !== false)
 			.map((u) => {
 				const fullName = [u.profile?.first_name, u.profile?.last_name].filter(Boolean).join(' ');
-				return { name: fullName ? `${fullName} (${u.username})` : u.username, value: u.id };
+				const username = u.username ?? u.id;
+				return { name: fullName ? `${fullName} (${username})` : username, value: u.id };
 			})
 			.sort(byName),
 	};
 }
 
-/**
- * Groups whose name contains the filter. `/groups.json` has no search filter and no
- * pagination, so all groups are read once and filtered here.
- */
+/** Groups whose name contains the filter: Passbolt cannot search groups, so it is done here. */
 export async function searchGroups(
 	this: ILoadOptionsFunctions,
 	filter?: string,
 ): Promise<INodeListSearchResult> {
-	const groups = (await passboltApiRequest.call(
-		this,
-		HttpMethod.GET,
-		PASSBOLT_API.GROUPS,
-	)) as unknown as Named[];
+	const groups = await withSession(this, async (session) => session.listGroups());
 	const needle = filter?.toLowerCase() ?? '';
 	return {
 		results: groups
-			.map((g) => ({ name: g.name ?? g.id, value: g.id }))
+			.map((g) => ({ name: g.name || g.id, value: g.id }))
 			.filter((g) => g.name.toLowerCase().includes(needle))
 			.sort(byName),
 	};

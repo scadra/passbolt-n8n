@@ -189,13 +189,6 @@ export const folderFields: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Search',
-				name: 'filter[search]',
-				type: 'string',
-				default: '',
-				description: 'Filter folders by name (partial match).',
-			},
-			{
 				displayName: 'Parent Folder Name or ID',
 				name: 'filter[has-parent]',
 				type: 'options',
