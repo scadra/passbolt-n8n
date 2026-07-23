@@ -1,5 +1,8 @@
 # n8n-nodes-passbolt
 
+> **⚠️ Warning: this project is not stable.** It is a work in progress and may change or break at
+> any time. Any use is at your own risk: Passbolt SA accepts no responsibility for it.
+
 An [n8n](https://n8n.io/) community node for [Passbolt](https://www.passbolt.com/) — the open-source password manager for teams.
 
 Create, read, update, move and share passwords and folders from your workflows, and look up
