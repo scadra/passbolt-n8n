@@ -52,7 +52,7 @@
 	},
 	"dependencies": {
 		"@switch-case/passbolt-sdk": "0.1.2",
-		"openpgp": "^5.11.0",
+		"openpgp": "^6.3.3",
 		"uuid": "^9.0.1"
 	},
 	"bundledDependencies": [
